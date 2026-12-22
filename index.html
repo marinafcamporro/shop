@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Shop">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- No apple-mobile-web-app-status-bar-style: "black-translucent" makes iOS 26+ blur the top of the app (issue 6). iOS reads it only when the icon is added. -->
 <meta name="theme-color" content="#14120F">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -52,6 +52,9 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 #main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 max(5vw,18px) calc(env(safe-area-inset-bottom) + 130px + var(--clip))}
 .in{max-width:620px;margin:0 auto;padding-top:calc(env(safe-area-inset-top) + 16px)}
 .ico{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+
+/* solid strip at the very top: iOS 26+ colours the clock area from it instead of blurring. Keep it fixed, full width, opaque and over 10px tall */
+.topstrip{position:fixed;inset:0 0 auto;height:calc(env(safe-area-inset-top) + 12px);z-index:4;background:var(--bg);transition:background-color var(--slow);pointer-events:none}
 
 /* ===== header, buttons, search ===== */
 .head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
@@ -269,6 +272,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 </style>
 </head>
 <body>
+<div class="topstrip" aria-hidden="true"></div>
 <main id="main"><div class="in" id="view"></div></main>
 <div id="sheetRoot"></div>
 <div class="toast" id="toast" hidden></div>
