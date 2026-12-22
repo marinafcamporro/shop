@@ -51,7 +51,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 #main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 max(5vw,18px) calc(env(safe-area-inset-bottom) + 130px + var(--clip))}
 .in{max-width:620px;margin:0 auto;padding-top:calc(env(safe-area-inset-top) + 16px)}
-#main.bounce .in{min-height:calc(100% + 1px)} /* 1px taller than the screen, so iOS bounces the page even when everything fits */
+#main.bounce .in{min-height:calc(100% + var(--room,1px))} /* always just enough scroll to shrink the heading (--room, set in stickHead), even when everything fits */
 .ico{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 
 /* solid strip at the very top: iOS 26+ colours the clock area from it instead of blurring. Keep it fixed, full width, opaque and over 10px tall */
@@ -523,7 +523,7 @@ function stickHead(){ // measure where each piece of the heading ends up
   const x=back.offsetWidth+12,y=c-mid(h);set(h,x,y,Math.min(22/fs,(h.offsetWidth-x)/w));set(back,0,c-mid(back),1);set(sub,0,y,1)}
  if(sub)sub.classList.toggle('fade',!tools);
  el.style.setProperty('--d',d+'px');
- headD=Math.max(1,d);const m=$('main');headCan=m.scrollHeight-m.clientHeight>=headD; // too short to scroll that far: stay full size
+ headD=Math.max(1,d);const m=$('main');$('view').style.setProperty('--room',Math.ceil(headD)+1+'px');headCan=m.scrollHeight-m.clientHeight>=headD; // too short to scroll that far: stay full size
  headPaint();headScroll();
 }
 const headGoal=()=>!headCan?0:Math.min(1,Math.max(0,$('main').scrollTop/headD));
