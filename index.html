@@ -316,7 +316,7 @@ let sent={},sentMeta=null; // what the account last had: item id -> JSON, and th
 const itemJSON=i=>JSON.stringify({id:i.id,n:i.n,c:i.c,p:i.p||'',s:i.s||{},b:!!i.b,o:i.o});
 const seen={};S.items.forEach(i=>{seen[i.id]=itemJSON(i)}); // what this phone last saved, so only real edits count as new
 // restored/ordered flags stay so an old copy of the app, open somewhere, never re-runs its one-off repairs
-const metaJSON=()=>JSON.stringify({shops:S.shops,cats:S.cats,restored:true,ordered:true,look:S.look||''});
+const metaJSON=()=>JSON.stringify({shops:S.shops,cats:S.cats,restored:true,ordered:true,look:look()});
 const chains={}; // writes to the same record go one at a time; different records in parallel
 function queue(key,fn){ // status only speaks up if a save is slow (over a second) or failed
  pend++;if(!slowT)slowT=setTimeout(()=>{slowT=null;if(pend){slowSave=true;renderSub()}},1200);
@@ -401,7 +401,8 @@ let opened=new Set();       // categories start closed each time the app opens
 let anim={},wiggle=null,titleFlip=false,suppress=false,drag=null;
 const TITLES=[['Shop','en'],['Compra','es'],['Mercar','ast'],['Courses','fr'],['Einkauf','de'],['买菜','zh'],['تسوّق','ar']];
 let ti=0;try{ti=(+localStorage.getItem('compra-title')||0)%TITLES.length}catch(e){}
-function applyLook(){const r=document.documentElement;r.classList.toggle('fl',S.look==='light');r.classList.toggle('fd',S.look==='dark')}
+const look=()=>S.look??'dark'; // never chosen = dark; '' = follow the phone
+function applyLook(){const r=document.documentElement;r.classList.toggle('fl',look()==='light');r.classList.toggle('fd',look()==='dark')}
 
 /* ================= rendering ================= */
 function rowHTML(it,{dots=false,inList=false}={}){
@@ -419,7 +420,7 @@ function renderList(){
  const [word,lang]=TITLES[ti];
  let h=`<div class="head"><div style="flex:1"><h1 class="big fit${titleFlip?' flip':''}" id="ttl" dir="auto" lang="${lang}">${word}</h1><div class="sub" id="sub"></div></div>${edit?'':`<button class="gobtn" id="goShop" aria-label="Go shopping">${CART}</button>`}</div>`;
  h+=`<div class="tools"><input class="search" id="q" type="search" placeholder="Search the master list" value="${esc(q)}" autocomplete="off"><button class="rbtn${edit?' on':''}" id="editBtn" aria-label="${edit?'Done editing':'Edit list'}">${edit?TICK:PEN}</button></div>`;
- if(edit)h+=`<div class="legend"><span>Tap an item or a category name to edit it. Drag ≡ to reorder.</span></div><div class="look" role="group" aria-label="Appearance"><span class="label">Look</span>${[['light','Light'],['dark','Dark'],['','Phone']].map(([k,l])=>`<button type="button" data-look="${k}" aria-pressed="${(S.look||'')===k}">${l}</button>`).join('')}</div><div class="backup" role="group" aria-label="Backup"><span class="label">Backup</span><button type="button" id="exportBtn">Export</button><button type="button" id="importBtn">Import</button><small>${lastBackupText()}</small></div>`;
+ if(edit)h+=`<div class="legend"><span>Tap an item or a category name to edit it. Drag ≡ to reorder.</span></div><div class="look" role="group" aria-label="Appearance"><span class="label">Look</span>${[['light','Light'],['dark','Dark'],['','Phone']].map(([k,l])=>`<button type="button" data-look="${k}" aria-pressed="${look()===k}">${l}</button>`).join('')}</div><div class="backup" role="group" aria-label="Backup"><span class="label">Backup</span><button type="button" id="exportBtn">Export</button><button type="button" id="importBtn">Import</button><small>${lastBackupText()}</small></div>`;
  if(S.fresh&&!f)h+=`<div class="welcome"><b>Bring your list over</b><span>Import the backup file from Claude to start with your real list.</span><button class="btn on" id="welcomeImport">Import list</button></div>`;
  let any=false;
  S.cats.forEach(c=>{
@@ -596,7 +597,7 @@ function lastBackupText(){
  return 'Last backup '+(d<1?'today':d===1?'yesterday':d+' days ago')+'.';
 }
 async function exportList(){
- const data={app:'compra',version:1,saved:new Date().toISOString(),shops:S.shops,cats:S.cats,look:S.look||'',items:S.items.map(i=>({id:i.id,n:i.n,c:i.c,p:i.p||'',s:i.s||{},b:!!i.b,o:i.o,t:i.t}))};
+ const data={app:'compra',version:1,saved:new Date().toISOString(),shops:S.shops,cats:S.cats,look:look(),items:S.items.map(i=>({id:i.id,n:i.n,c:i.c,p:i.p||'',s:i.s||{},b:!!i.b,o:i.o,t:i.t}))};
  const name='compra-backup-'+new Date().toISOString().slice(0,10)+'.json';
  const json=JSON.stringify(data,null,1);
  const done=()=>{try{localStorage.setItem(LAST,String(Date.now()))}catch(e){};render()};
@@ -620,7 +621,7 @@ function importList(){
    if(!validList(d)){toast('That file isn’t a Shop backup');return}
    const apply=()=>{
     const snap=JSON.stringify(S);
-    S={shops:d.shops,cats:d.cats,look:d.look||'',items:d.items.map(i=>({id:i.id,n:i.n,c:i.c,p:i.p||'',s:i.s||{},b:!!i.b,o:i.o,t:i.t}))};
+    S={shops:d.shops,cats:d.cats,look:d.look??'dark',items:d.items.map(i=>({id:i.id,n:i.n,c:i.c,p:i.p||'',s:i.s||{},b:!!i.b,o:i.o,t:i.t}))};
     S.items.sort((a,b)=>(a.o||0)-(b.o||0));
     Object.keys(seen).forEach(k=>delete seen[k]);
     basket=[];opened=new Set();applyLook();persist();closeSheet();render();
