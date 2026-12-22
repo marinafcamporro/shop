@@ -2,7 +2,7 @@
    The app's files are saved on the phone the first time it opens.
    The page itself is checked online first (so updates arrive), but if there is
    no signal within 2.5 seconds the saved copy opens instead. */
-const CACHE = 'shop-v1';
+const CACHE = 'shop-v2';
 const FILES = [
   './',
   'index.html',
