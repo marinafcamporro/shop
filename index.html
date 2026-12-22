@@ -51,6 +51,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 #main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 max(5vw,18px) calc(env(safe-area-inset-bottom) + 130px + var(--clip))}
 .in{max-width:620px;margin:0 auto;padding-top:calc(env(safe-area-inset-top) + 16px)}
+#main.bounce .in{min-height:calc(100% + 1px)} /* 1px taller than the screen, so iOS bounces the page even when everything fits */
 .ico{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 
 /* solid strip at the very top: iOS 26+ colours the clock area from it instead of blurring. Keep it fixed, full width, opaque and over 10px tall */
@@ -523,6 +524,7 @@ function render(){
  v.classList.toggle('listv',tab==='list');
  v.classList.toggle('editing',tab==='list'&&edit);
  $('main').classList.toggle('swipey',tab==='shop');
+ $('main').classList.toggle('bounce',tab==='shop'&&!shop); // shop picker only
  requestAnimationFrame(fitText);
  renderSub();
 }
