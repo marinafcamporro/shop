@@ -95,6 +95,12 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .stick .back+.head h1{--a:min(1,2*var(--t,0));--b:max(0,2*var(--t,0) - 1);translate:calc(var(--x,0px)*var(--a)) calc(var(--d,0px)*var(--t,0) - (var(--d,0px) - var(--y,0px))*var(--b));scale:calc(1 - (1 - var(--s,1))*var(--a))} /* sideways first, then up, so it never crosses the List button */
 .stick .sub{opacity:calc(max(1 - 2*var(--t,0),2*var(--t,0) - 1)*1.6 - .6)}
 .stick .sub.fade{opacity:calc(1 - 2*var(--t,0))}
+.stick .back{position:relative;z-index:1}
+/* inside a shop: the coloured banner narrows (--x) and gets shorter (--cut) first, so it rises beside the Shops button without touching it */
+.stick .hero{--n:min(1,2.2*var(--t,0));margin-bottom:0}
+.stick .hero::before{inset:calc(var(--cut,0px)*var(--n)) 0 0 calc(var(--x,0px)*var(--n))}
+.stick .hero .name{transform-origin:0 50%;translate:calc(var(--x,0px)*var(--n)) calc(var(--cut,0px)/2*var(--n));scale:calc(1 - (1 - var(--s,1))*var(--n))}
+.stick .hcount{transform-origin:100% 50%;translate:0 calc(var(--cut,0px)/2*var(--n));scale:calc(1 - .25*var(--n))}
 .stick+.shopbar{margin-top:16px}.stick+.legend{margin-top:0}.listv .stick+.welcome{margin-top:8px}
 
 /* ===== category sections (shop screens: plain; list: soft cards) ===== */
@@ -163,7 +169,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 @media(max-width:340px){.pick{grid-template-columns:1fr}}
 
 /* ===== inside a shop ===== */
-.hero{display:flex;align-items:center;gap:12px;margin:8px 0 16px;padding:12px 16px;border-radius:14px;background:var(--b);color:var(--k);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ink) 14%,transparent)}
+.hero{position:relative;isolation:isolate;display:flex;align-items:center;gap:12px;margin:8px 0 16px;padding:12px 16px;color:var(--k)}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:14px;background:var(--b);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ink) 14%,transparent)}
 .hero .name{flex:1;font-size:34px;line-height:.9;font-weight:800;font-variation-settings:"wdth" 66;text-transform:uppercase;white-space:nowrap;overflow:hidden}
 .hcount{flex:none;text-align:right;font-size:12px;font-weight:600;opacity:.85;line-height:1.1}
 .hcount b{display:block;font-size:26px;line-height:.9;font-weight:800;font-variation-settings:"wdth" 72}
@@ -478,9 +485,9 @@ function renderShop(){
  const untagged=need.filter(i=>!hasShops(i));
  const away=isAll?[]:need.filter(i=>hasShops(i)&&!(i.s&&i.s[shop]));
  const bas=basket.map(byId).filter(Boolean);
- let h=`<button class="btn back" id="backShops">${BACK}Shops</button>`;
- h+=`<div class="hero" style="${vars(cur)};view-transition-name:${vtn(cur.id)}"><div class="name fit">${esc(cur.name)}</div><div class="hcount"><b>${isAll?need.length:here.length}</b>to get</div></div>`;
- h+=`<div class="sub" id="sub" style="margin:10px 2px 0"></div><div class="shopv" style="${vars(cur)}">`;
+ let h=`<div class="stick"><button class="btn back" id="backShops">${BACK}Shops</button>`;
+ h+=`<div class="hero" style="${vars(cur)};view-transition-name:${vtn(cur.id)}"><div class="name fit">${esc(cur.name)}</div><div class="hcount"><b>${isAll?need.length:here.length}</b>to get</div></div></div>`;
+ h+=`<div class="sub" id="sub" style="margin:8px 2px 0"></div><div class="shopv" style="${vars(cur)}">`;
  h+=groupCards(here,{dots:isAll});
  if(!here.length&&!untagged.length)h+=`<div class="empty">${FRIDGE}<b>All done${isAll?'':' at '+esc(cur.name)}.</b><span>Nothing left to get here.</span></div>`;
  if(bas.length)h+=`<section class="card basket"><div class="cat"><span class="cart">${CART}</span><h2>In the basket</h2><span class="note">tap to undo</span></div><div class="body">${bas.map(i=>rowHTML(i)).join('')}</div></section>`;
@@ -492,7 +499,7 @@ function renderShop(){
 let headD=1;
 function stickHead(){ // measure the heading, then follow the scroll
  const el=document.querySelector('.stick');if(!el)return;
- const m=$('main'),h=el.querySelector('h1'),sub=el.querySelector('.sub'),cart=$('goShop'),back=el.querySelector('.back');
+ const m=$('main'),hero=el.querySelector('.hero'),h=el.querySelector('h1,.name'),sub=el.querySelector('.sub'),cart=$('goShop'),back=el.querySelector('.back');
  const safe=parseFloat(getComputedStyle(el).paddingTop)-16;
  const mid=e=>{let y=e.offsetHeight/2;for(let n=e;n&&n!==el;n=n.offsetParent)y+=n.offsetTop;return y-safe};
  const set=(e,x,y,s)=>{e.style.setProperty('--x',x+'px');e.style.setProperty('--y',y+'px');e.style.setProperty('--s',s)};
@@ -502,9 +509,13 @@ function stickHead(){ // measure the heading, then follow the scroll
  const d=(tools?mid(tools)-tools.offsetHeight/2:el.offsetHeight-safe)-row;
  if(tools){ // list: small title, count beside it, smaller cart
   const s=Math.min(1,30/fs);set(h,0,c+d-mid(h),s);set(sub,w*s+10,c+d-mid(sub)+3,1);if(cart)set(cart,0,c+d-mid(cart),.75)}
+ else if(hero){ // inside a shop: banner beside the Shops button, same height as it
+  const x=back.offsetWidth+8,wide=h.clientWidth;set(back,0,c+d-mid(back),1);
+  hero.style.setProperty('--x',x+'px');hero.style.setProperty('--cut',hero.offsetHeight-36+'px');
+  h.style.setProperty('--s',Math.min(1,20/fs,(wide-x)/Math.min(w,wide)))}
  else{ // where are you going: title beside the List button
   const x=back.offsetWidth+12;set(h,x,c+d-mid(h),Math.min(22/fs,(h.offsetWidth-x)/w));set(back,0,c+d-mid(back),1);set(sub,0,0,1)}
- sub.classList.toggle('fade',!tools);
+ if(sub)sub.classList.toggle('fade',!tools);
  m.style.setProperty('--d',d+'px');
  headD=d;headScroll();
 }
