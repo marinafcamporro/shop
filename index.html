@@ -47,7 +47,7 @@ html.fl{color-scheme:light!important}html.fd{color-scheme:dark!important}
 
 /* ===== base ===== */
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;overscroll-behavior:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden;display:flex;flex-direction:column;height:100dvh;transition:background-color var(--slow)}
 h1,h2{font-family:Archivo,system-ui,sans-serif;margin:0}
 button,input,select{font:inherit;color:inherit}
@@ -55,7 +55,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 [hidden]{display:none!important}
 #main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 max(5vw,18px) calc(env(safe-area-inset-bottom) + 130px + var(--clip))}
-.in{max-width:620px;margin:0 auto;padding-top:calc(env(safe-area-inset-top) + 16px)}
+.in{max-width:620px;margin:0 auto;padding-top:var(--hh,0px)} /* --hh = height of the heading, which floats above (stickHead) */
 #main.bounce .in{min-height:calc(100% + var(--room,1px))} /* always just enough scroll to shrink the heading (--room, set in stickHead), even when everything fits */
 .ico{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 
@@ -91,9 +91,9 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .look button{min-height:32px;padding:0 13px;border:0;border-radius:999px;background:var(--soft);font-size:13px;font-weight:600}
 .look button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 
-/* ===== sticky heading: stays pinned while its pieces shrink together. --t = 0 (top) to 1 (shrunk), a soft spring that follows the scroll (headTick);
+/* ===== sticky heading: fixed above the list, so pulling down bounces only the list. Its pieces shrink together. --t = 0 (top) to 1 (shrunk), a soft spring that follows the scroll (headTick);
    --d = how much shorter it gets, --x/--y/--s = where each piece ends up (stickHead). Screens with a back button curve round it: --h = sideways (early), --v = up (late) ===== */
-.stick{--v:var(--t,0);--h:var(--t,0);position:sticky;top:0;z-index:5;pointer-events:none;margin:calc((env(safe-area-inset-top) + 16px)*-1) calc(max(5vw,18px)*-1) 0;padding:calc(env(safe-area-inset-top) + 16px) max(5vw,18px) 8px}
+.stick{--v:var(--t,0);--h:var(--t,0);position:fixed;inset:0 0 auto;z-index:5;pointer-events:none;touch-action:none;padding:calc(env(safe-area-inset-top) + 16px) max(5vw,18px,50vw - 310px) 8px}
 .stick:has(>.back){--u:calc(1 - var(--t,0));--h:calc(1 - var(--u)*var(--u)*var(--u)*var(--u));--v:calc(var(--t,0)*(.4 + .6*var(--t,0)))}
 .stick::before,.stick::after{content:"";position:absolute;inset:0;z-index:-1;translate:0 calc(var(--d,0px)*-1*var(--v))}
 .stick::before{background:var(--bg);transition:background-color var(--slow);pointer-events:auto}
@@ -529,6 +529,7 @@ function renderShop(){
 let headD=1,headT=0,headV=0,headRaf=0,headAt=0,headCan=true; // distance, progress, speed
 function stickHead(){ // measure where each piece of the heading ends up
  const el=document.querySelector('.stick');if(!el)return;
+ $('view').style.setProperty('--hh',el.offsetHeight+'px');
  const hero=el.querySelector('.hero'),h=el.querySelector('h1,.name'),sub=el.querySelector('.sub'),cart=$('goShop'),back=el.querySelector('.back');
  const safe=parseFloat(getComputedStyle(el).paddingTop)-16;
  const mid=e=>{let y=e.offsetHeight/2;for(let n=e;n&&n!==el;n=n.offsetParent)y+=n.offsetTop;return y-safe};
@@ -586,6 +587,7 @@ function render(){
  v.innerHTML=tab==='list'?renderList():renderShop();
  v.classList.toggle('listv',tab==='list');
  v.classList.toggle('editing',tab==='list'&&edit);
+ $('view').style.setProperty('--hh',v.querySelector('.stick').offsetHeight+'px'); // now, so the list never jumps
  $('main').classList.toggle('swipey',tab==='shop');
  $('main').classList.toggle('bounce',tab==='shop'&&!shop); // shop picker only
  requestAnimationFrame(fitText);
@@ -781,6 +783,7 @@ function backStep(){if(shop){shop=null}else{tab='list'}render();toTop()}
 function goBack(){go(backStep)}
 (()=>{
  const m=$('main');let sw=null;
+ const slide=(x,t)=>[...$('view').children].forEach(c=>{if(t!==undefined)c.style.transition=t;c.style.transform=x}); // moves the pieces: a transform on #view itself would unpin the fixed heading
  const canSwipe=()=>tab==='shop'&&!sheetOpen()&&!drag;
  m.addEventListener('touchstart',e=>{
   if(!canSwipe()||e.touches.length!==1)return;
@@ -790,20 +793,20 @@ function goBack(){go(backStep)}
   if(!sw)return;const t=e.touches[0],dx=t.clientX-sw.x0,dy=t.clientY-sw.y0;
   if(!sw.on){
    if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){sw=null;return} // it's a scroll
-   if(dx>12&&dx>Math.abs(dy)*1.4){sw.on=true;sw.x0=t.clientX-1;$('view').style.transition='none'}else return;
+   if(dx>12&&dx>Math.abs(dy)*1.4){sw.on=true;sw.x0=t.clientX-1;$('view').style.transition='none';slide('','none')}else return;
   }
   e.preventDefault();sw.dx=Math.max(0,t.clientX-sw.x0);
-  const v=$('view');v.style.transform=`translateX(${sw.dx}px)`;v.style.opacity=String(Math.max(.35,1-sw.dx/(innerWidth*1.1)));
+  const v=$('view');slide(`translateX(${sw.dx}px)`);v.style.opacity=String(Math.max(.35,1-sw.dx/(innerWidth*1.1)));
  },{passive:false});
  const end=()=>{
   if(!sw)return;const s=sw;sw=null;if(!s.on)return;
   suppress=true;setTimeout(()=>suppress=false,350);
   const v=$('view'),fast=s.dx/Math.max(1,Date.now()-s.t0)>.5&&s.dx>40,done=s.dx>innerWidth*.28||fast;
-  v.style.transition='transform var(--fast) var(--ease),opacity var(--fast)';
+  v.style.transition='opacity var(--fast)';const T='transform var(--fast) var(--ease)';
   if(done){
-   v.style.transform=`translateX(${innerWidth}px)`;v.style.opacity='0';
-   setTimeout(()=>{v.style.transition='none';v.style.transform='';v.style.opacity='';backStep()},200);
-  }else{v.style.transform='';v.style.opacity='';setTimeout(()=>{v.style.transition=''},240)}
+   slide(`translateX(${innerWidth}px)`,T);v.style.opacity='0';
+   setTimeout(()=>{v.style.transition='none';v.style.opacity='';backStep()},200);
+  }else{slide('',T);v.style.opacity='';setTimeout(()=>{v.style.transition='';slide('','')},240)}
  };
  m.addEventListener('touchend',end);m.addEventListener('touchcancel',end);
 })();
