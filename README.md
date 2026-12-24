@@ -19,4 +19,5 @@ My master shopping list, as an offline app for my iPhone.
 ## Updating
 
 Upload the changed files and commit. GitHub Pages republishes in a minute or two,
-and the phone picks up the new version the next time the app opens with signal.
+and the phone fetches the new version the next time the app opens with signal.
+It shows the time after that: close the app fully and open it again.

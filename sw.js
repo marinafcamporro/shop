@@ -1,8 +1,8 @@
 /* Shop: offline support.
    The app's files are saved on the phone the first time it opens.
-   The page itself is checked online first (so updates arrive), but if there is
-   no signal within 2.5 seconds the saved copy opens instead. */
-const CACHE = 'shop-v2';
+   After that the saved page opens straight away, without waiting for the internet.
+   A fresh copy is fetched in the background, so an update shows the next time it opens. */
+const CACHE = 'shop-v3';
 const FILES = [
   './',
   'index.html',
@@ -16,7 +16,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -32,19 +32,16 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
 
   if (req.mode === 'navigate') {
-    // the page: try the internet briefly, fall back to the saved copy
+    // the page: open the saved copy at once and fetch a fresh one for next time
+    const fresh = (async () => {
+      const res = await fetch('./', { cache: 'no-cache' });
+      if (res.ok) await (await caches.open(CACHE)).put('index.html', res.clone());
+      return res;
+    })();
+    e.waitUntil(fresh.catch(() => {}));
     e.respondWith((async () => {
       const cache = await caches.open(CACHE);
-      try {
-        const res = await Promise.race([
-          fetch(req),
-          new Promise((_, no) => setTimeout(() => no(new Error('slow')), 2500))
-        ]);
-        if (res.ok) cache.put('index.html', res.clone());
-        return res;
-      } catch (err) {
-        return (await cache.match('index.html')) || (await cache.match('./')) || Response.error();
-      }
+      return (await cache.match('index.html')) || fresh.catch(() => Response.error());
     })());
     return;
   }
