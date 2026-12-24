@@ -56,7 +56,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 #main{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 max(5vw,18px) calc(env(safe-area-inset-bottom) + 130px + var(--clip))}
 .in{max-width:620px;margin:0 auto;padding-top:var(--hh,0px)} /* --hh = height of the heading, which floats above (stickHead) */
-#main.bounce .in{min-height:calc(100% + var(--room,1px))} /* always just enough scroll to shrink the heading (--room, set in stickHead), even when everything fits */
+#main .in{min-height:calc(100% + var(--room,1px))} /* always just enough scroll to shrink the heading (--room, set in stickHead), even when everything fits */
 .ico{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 
 /* solid strip at the very top: iOS 26+ colours the clock area from it instead of blurring. Keep it fixed, full width, opaque and over 10px tall */
@@ -593,7 +593,6 @@ function render(){
  v.classList.toggle('editing',tab==='list'&&edit);
  $('view').style.setProperty('--hh',v.querySelector('.stick').offsetHeight+'px'); // now, so the list never jumps
  $('main').classList.toggle('swipey',tab==='shop');
- $('main').classList.toggle('bounce',tab==='shop'&&!shop); // shop picker only
  requestAnimationFrame(fitText);
  renderSub();
 }
