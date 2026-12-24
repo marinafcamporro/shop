@@ -9,7 +9,7 @@ Published with GitHub Pages. See `README.md` for the file list and how to update
 - **Minimal UI, dark by default.** Keep it calm and uncluttered. With no Look chosen the app is dark; Light and Phone are options. Check changes in both dark and light.
 - **The list stays on the phone only.** No accounts, sync, analytics or network requests carrying list data. Never commit a list or a backup file. The only way out is the user's own Backup → Export.
 - **It must keep working offline.** No CDNs, web fonts or other remote files. Any new file the app needs goes in the repo and in `FILES` in `sw.js`.
-- **If fonts or icons change, bump the cache name in `sw.js`** (`shop-v1` → `shop-v2`). Do the same when `FILES` changes. An edit to `index.html` alone doesn't need it: the page is checked online first.
+- **If fonts or icons change, bump the cache name in `sw.js`** (`shop-v1` → `shop-v2`). Do the same when `FILES` changes. An edit to `index.html` alone doesn't need it: the saved page opens at once and a fresh copy is fetched in the background, so an edit shows on the second open.
 
 ## Good to know
 
