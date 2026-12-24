@@ -287,8 +287,9 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:var(--fast)}
 #main.swipey{touch-action:pan-y}
 .confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
-/* loading screen: the app icon's carrot fills up, then hops. It waits .3s before showing, so quick opens never flash it; removed after the first render */
-.boot{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:var(--bg);pointer-events:none;animation:bootin var(--fast) .3s both}
+/* loading screen: the app icon's carrot fills up, then hops. It waits .3s before showing, so quick opens never flash it.
+   Once the list is ready it turns into the hello (.hi): a full carrot pops, shakes its leaves and clears to show the list, .7s in all. Only a fresh open runs this, not moving between screens */
+.boot{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:var(--bg);animation:bootin var(--fast) .3s both}
 .boot svg{width:112px;height:112px;overflow:visible;stroke-width:.95;animation:boothop 1.8s var(--ease) infinite}
 .boot svg *{transform-box:fill-box}
 .boot .fill{fill:var(--yel);stroke:none;transform-origin:50% 100%;animation:bootfill 1.8s infinite}
@@ -297,6 +298,13 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 @keyframes bootfill{0%{transform:scaleY(0);animation-timing-function:cubic-bezier(.4,0,.3,1)}50%,84%{transform:none;animation-timing-function:ease-in}100%{transform:scaleY(0)}}
 @keyframes boothop{0%,46%,78%,100%{transform:none}58%{transform:translate(5px,-9px)}}
 @keyframes bootleaf{0%,48%,82%,100%{transform:rotate(0)}56%{transform:rotate(-20deg)}64%{transform:rotate(12deg)}73%{transform:rotate(-5deg)}}
+@keyframes hiout{0%,60%{opacity:1}100%{opacity:0}}
+@keyframes hipop{0%{transform:scale(.86);animation-timing-function:var(--spring)}40%,58%{transform:none;animation-timing-function:ease-in}100%{transform:scale(1.5)}}
+@keyframes hileaf{0%,100%{transform:rotate(0)}25%{transform:rotate(-20deg)}50%{transform:rotate(12deg)}75%{transform:rotate(-5deg)}}
+.boot.hi{animation:hiout .7s both}
+.boot.hi svg{animation:hipop .7s both}
+.boot.hi .fill{animation:none}
+.boot.hi .greens{animation:hileaf .45s var(--ease)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.boot{animation:bootin 1ms .3s both!important}}
 </style>
 </head>
@@ -854,7 +862,8 @@ $('view').addEventListener('pointercancel',e=>endDrag(e,true));
 /* ================= start ================= */
 applyLook();
 render();
-$('boot').remove();
+{const b=$('boot'),end=()=>b.remove(); // the list is drawn underneath; taps wait until the carrot is gone, so nothing hidden gets ticked
+if(REDUCE())end();else{b.classList.add('hi');b.addEventListener('animationend',e=>{if(e.target===b)end()});setTimeout(end,1500)}}
 
 /* ================= offline + keeping data ================= */
 // ask the phone not to clear this app's storage, and cache the app so it opens with no signal
