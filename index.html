@@ -92,7 +92,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .look button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 
 /* ===== sticky heading: fixed above the list, so pulling down bounces only the list. Its pieces shrink together. --t = 0 (top) to 1 (shrunk), a soft spring that follows the scroll (headTick);
-   --d = how much shorter it gets, --x/--y/--s = where each piece ends up (stickHead). Screens with a back button curve round it: --h = sideways (early), --v = up (late) ===== */
+   --d = how much shorter it gets, --x/--y/--s = where each piece ends up (stickHead). Screens with a back button curve round it: --h = sideways (early), --v = up (late).
+   Pulling the list down stretches the title: --p = how far it's pulled (0 to 1), --g = how much it may grow without touching its neighbour ===== */
 .stick{--v:var(--t,0);--h:var(--t,0);position:fixed;inset:0 0 auto;z-index:5;pointer-events:none;touch-action:none;padding:calc(env(safe-area-inset-top) + 16px) max(5vw,18px,50vw - 310px) 8px}
 .stick:has(>.back){--u:calc(1 - var(--t,0));--h:calc(1 - var(--u)*var(--u)*var(--u)*var(--u));--v:calc(var(--t,0)*(.4 + .6*var(--t,0)))}
 .stick::before,.stick::after{content:"";position:absolute;inset:0;z-index:-1;translate:0 calc(var(--d,0px)*-1*var(--v))}
@@ -100,7 +101,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .stick::after{top:auto;height:1px;background:var(--rule);opacity:var(--t,0)}
 .stick button,.stick input,.stick h1.big{pointer-events:auto} /* the rest lets taps through to the list below */
 .stick>:last-child{margin-bottom:0}
-.stick h1,.stick .gobtn,.stick .back{translate:calc(var(--x,0px)*var(--h)) calc(var(--y,0px)*var(--v));scale:calc(1 - (1 - var(--s,1))*var(--v))}
+.stick h1,.stick .gobtn,.stick .back{translate:calc(var(--x,0px)*var(--h)) calc(var(--y,0px)*var(--v));scale:calc(1 - (1 - var(--s,1))*var(--v) + var(--g,0)*var(--p,0))}
 .stick h1{transform-origin:0 50%}.stick .gobtn{transform-origin:100% 50%}
 .stick .tools{translate:0 calc(var(--d,0px)*-1*var(--v))}
 /* the count fades out under the title, then fades in beside it: it changes place (--j) only while invisible, and keeps clear of the title's edge (--w) */
@@ -110,7 +111,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* inside a shop: the coloured banner gets narrower (--x) and shorter (--cut) as it rises beside the Shops button */
 .stick .hero{margin-bottom:0;translate:0 calc(var(--y,0px)*var(--v))}
 .stick .hero::before{inset:calc(var(--cut,0px)/2*var(--h)) 0 calc(var(--cut,0px)/2*var(--h)) calc(var(--x,0px)*var(--h))}
-.stick .hero .name{transform-origin:0 50%;translate:calc(var(--x,0px)*var(--h)) 0;scale:calc(1 - (1 - var(--s,1))*var(--h))}
+.stick .hero .name{transform-origin:0 50%;translate:calc(var(--x,0px)*var(--h)) 0;scale:calc(1 - (1 - var(--s,1))*var(--h) + var(--g,0)*var(--p,0))}
 .stick .hcount{transform-origin:100% 50%;scale:calc(1 - .25*var(--h))}
 .stick+.shopbar{margin-top:16px}.stick+.legend{margin-top:0}.listv .stick+.welcome{margin-top:8px}
 
@@ -546,6 +547,7 @@ function stickHead(){ // measure where each piece of the heading ends up
   h.style.setProperty('--s',Math.min(1,20/fs,(wide-x)/Math.min(w,wide)))}
  else{ // where are you going: title beside the List button
   const x=back.offsetWidth+12,y=c-mid(h);set(h,x,y,Math.min(22/fs,(h.offsetWidth-x)/w));set(back,0,c-mid(back),1);set(sub,0,y,1)}
+ h.style.setProperty('--g',Math.max(0,Math.min(.2,(h.clientWidth+4)/w-1)).toFixed(3));
  if(sub)sub.classList.toggle('fade',!tools);
  el.style.setProperty('--d',d+'px');
  headD=Math.max(1,d);const m=$('main');$('view').style.setProperty('--room',Math.ceil(headD)+1+'px');headCan=m.scrollHeight-m.clientHeight>=headD; // too short to scroll that far: stay full size
@@ -561,6 +563,8 @@ function headTick(now){ // a spring with no bounce: keeps up with a slow finger,
 }
 function headScroll(){
  if(REDUCE()){headT=headGoal();headV=0;headPaint();return}
+ const pull=Math.max(0,-$('main').scrollTop); // iOS counts below zero while the list is pulled down, and springs it back itself
+ document.querySelector('.stick')?.style.setProperty('--p',(1-Math.exp(-pull/80)).toFixed(4));
  if(!headRaf&&headT!==headGoal()){headAt=performance.now();headRaf=requestAnimationFrame(headTick)}
 }
 let touching=false,settleT;
