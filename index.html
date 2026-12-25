@@ -209,8 +209,10 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .welcome b{font-size:17px}.welcome span{font-size:14px;color:var(--muted)}
 .welcome .btn{align-self:flex-start;min-height:42px}
 /* ===== sheets, toast ===== */
-.scrim{position:fixed;inset:0;z-index:10;padding-bottom:var(--clip);background:rgba(0,0,0,.32);display:flex;align-items:flex-end;justify-content:center}
-.sheet{width:min(100%,560px);max-height:88dvh;overflow-y:auto;background:var(--card);border-radius:22px 22px 0 0;padding:22px max(5vw,20px) calc(env(safe-area-inset-bottom) + 22px);animation:up var(--slow) var(--ease)}
+.scrim{position:fixed;inset:0;z-index:10;padding-bottom:max(var(--clip),var(--kb,0px));background:rgba(0,0,0,.32);animation:dim var(--slow) var(--ease);touch-action:none;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:min(100%,560px);max-height:min(88dvh,var(--vh,100dvh) - 24px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;position:relative;background:var(--card);border-radius:22px 22px 0 0;padding:22px max(5vw,20px) calc(env(safe-area-inset-bottom) + 22px);animation:up var(--slow) var(--ease)}
+.sheet::before{content:"";position:absolute;top:8px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:color-mix(in srgb,var(--ink) 22%,transparent)} /* the handle: pull down to close */
+.scrim.out{pointer-events:none}
 .sheet h2{font-size:30px;font-weight:800;font-variation-settings:"wdth" 68;text-transform:uppercase;line-height:.92;margin-bottom:16px}
 .fld{display:block;margin-bottom:16px}
 .fld>span{display:block;font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:8px}
@@ -235,8 +237,23 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .toast{position:fixed;z-index:12;left:50%;transform:translateX(-50%);bottom:calc(max(34px,calc(env(safe-area-inset-bottom) + 20px)) + 64px + var(--clip));background:var(--ink);color:var(--bg);border-radius:999px;padding:10px 16px;font-size:14px;font-weight:600;display:flex;gap:14px;align-items:center;white-space:nowrap}
 .toast button{border:0;background:none;color:inherit;font-weight:800;text-decoration:underline;padding:0}
 
+/* ===== touch: everything tappable answers a press, and small buttons take taps a little outside their edge ===== */
+.row,.add,.fold,.chip,.xbtn,.sw button,.look button,.backup button,.toast button{transition:transform var(--fast) var(--ease),opacity var(--fast),background-color var(--fast)}
+.row:active,.add:active{background-color:color-mix(in srgb,var(--ink) 8%,transparent);border-radius:8px}
+.fold:active{opacity:.5}.toast button:active{opacity:.6}
+.chip:active,.xbtn:active,.look button:active,.backup button:active{transform:scale(.94);opacity:.8}
+.sw button:active{transform:scale(.86)}
+.btn,.rbtn,.look button,.backup button,.chip,.sw button{position:relative}
+.btn::after,.look button::after,.backup button::after,.chip::after,.shopbar .rbtn::after,.sw button::after{content:"";position:absolute;inset:-6px -4px}
+
+/* ===== swipe an item left to delete it ===== */
+.card.swiping{overflow:clip}
+.row.swiped{position:relative}
+.del{position:absolute;inset:0 auto 0 100%;width:100vw;padding-left:18px;display:flex;align-items:center;background:var(--red);color:#fff;font-size:14px;font-weight:700}
+
 /* ===== motion ===== */
-@keyframes up{from{transform:translateY(30px);opacity:0}}
+@keyframes up{from{transform:translateY(100%)}}
+@keyframes dim{from{background-color:transparent}}
 .head h1.flip{animation:flip var(--slow) var(--spring)}
 @keyframes flip{0%{transform:translateY(40%);opacity:0}100%{transform:none;opacity:1}}
 /* tick: highlighter sweep, box pop, drawn check */
@@ -286,7 +303,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* shop card grows into the shop header */
 ::view-transition-group(*){animation-duration:var(--slow);animation-timing-function:var(--ease)}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:var(--fast)}
-#main.swipey{touch-action:pan-y}
+#main{touch-action:pan-y}
 .confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
 /* loading screen: the app icon's carrot fills up, then hops. It waits .3s before showing, so quick opens never flash it.
    Once the list is ready it turns into the hello (.hi): a full carrot pops, shakes its leaves and clears to show the list, .7s in all. Only a fresh open runs this, not moving between screens */
@@ -454,6 +471,12 @@ let basket=[];              // ids ticked off during this shopping trip
 let opened=new Set();       // categories start closed each time the app opens
 let anim={},wiggle=null,titleFlip=false,suppress=false,drag=null;
 const TITLES=[['Shop','en'],['Compra','es'],['Mercar','ast'],['Courses','fr'],['Einkauf','de'],['买菜','zh'],['تسوّق','ar']];
+/* where you were: scroll place per screen, and the shop + basket for 3 hours, so a trip survives the iPhone closing the app. Only ids, under its own key; the list itself is never touched */
+const PLACE='compra-place',places={};
+const screen=()=>tab==='list'?'list':shop||'picker';
+function savePlace(){try{if(shop||basket.length)localStorage.setItem(PLACE,JSON.stringify({shop,basket,t:Date.now()}));else localStorage.removeItem(PLACE)}catch(e){}}
+try{const p=JSON.parse(localStorage.getItem(PLACE)||'null');if(p&&Date.now()-p.t<3*36e5){
+ basket=(p.basket||[]).filter(id=>byId(id)&&!byId(id).b);if(p.shop&&(p.shop===ALL||S.shops.some(s=>s.id===p.shop))){tab='shop';shop=p.shop}}}catch(e){}
 let ti=0;try{ti=(+localStorage.getItem('compra-title')||0)%TITLES.length}catch(e){}
 const look=()=>S.look??'dark'; // never chosen = dark; '' = follow the phone
 function applyLook(){const r=document.documentElement;r.classList.toggle('fl',look()==='light');r.classList.toggle('fd',look()==='dark')}
@@ -473,7 +496,7 @@ function renderList(){
  const f=q.trim().toLowerCase();
  const [word,lang]=TITLES[ti];
  let h=`<div class="stick"><div class="head"><div style="flex:1"><h1 class="big fit${titleFlip?' flip':''}" id="ttl" dir="auto" lang="${lang}">${word}</h1><div class="sub" id="sub"></div></div>${edit?'':`<button class="gobtn" id="goShop" aria-label="Go shopping">${CART}</button>`}</div>`;
- h+=`<div class="tools"><input class="search" id="q" type="search" placeholder="Search the master list" value="${esc(q)}" autocomplete="off"><button class="rbtn${edit?' on':''}" id="editBtn" aria-label="${edit?'Done editing':'Edit list'}">${edit?TICK:PEN}</button></div></div>`;
+ h+=`<div class="tools"><input class="search" id="q" type="search" placeholder="Search the master list" value="${esc(q)}" autocomplete="off" enterkeyhint="search"><button class="rbtn${edit?' on':''}" id="editBtn" aria-label="${edit?'Done editing':'Edit list'}">${edit?TICK:PEN}</button></div></div>`;
  if(edit)h+=`<div class="legend"><span>Tap an item or a category name to edit it. Drag ≡ to reorder.</span></div><div class="look" role="group" aria-label="Appearance"><span class="label">Look</span>${[['light','Light'],['dark','Dark'],['','Phone']].map(([k,l])=>`<button type="button" data-look="${k}" aria-pressed="${look()===k}">${l}</button>`).join('')}</div><div class="backup" role="group" aria-label="Backup"><span class="label">Backup</span><button type="button" id="exportBtn">Export</button><button type="button" id="importBtn">Import</button><small>${lastBackupText()}</small></div>`;
  if(S.fresh&&!f)h+=`<div class="welcome"><b>Bring your list over</b><span>Import the backup file from Claude to start with your real list.</span><button class="btn on" id="welcomeImport">Import list</button></div>`;
  let any=false;
@@ -482,7 +505,7 @@ function renderList(){
   if(f)list=list.filter(i=>i.n.toLowerCase().includes(f)||(i.p&&byId(i.p)&&byId(i.p).n.toLowerCase().includes(f)));
   if(f&&!list.length)return;any=true;
   const closed=!f&&!opened.has(c.id);
-  h+=`<section class="card${closed?' shut':''}"><div class="cat">${edit?`<button class="fold rename" data-cat="${esc(c.id)}" aria-label="Rename ${esc(c.name)}">`:`<button class="fold" data-fold="${esc(c.id)}" aria-expanded="${!closed}">`}${catIcon(c,true)}<h2>${esc(c.name)}</h2>${list.some(i=>i.b)?'<span class="ydot" title="Has things to buy"></span>':''}</button><button class="chev fold" data-fold="${esc(c.id)}" aria-label="${closed?'Open':'Close'} ${esc(c.name)}">${CHEV}</button></div><div class="body">`;
+  h+=`<section class="card${closed?' shut':''}" data-k="${esc(c.id)}"><div class="cat">${edit?`<button class="fold rename" data-cat="${esc(c.id)}" aria-label="Rename ${esc(c.name)}">`:`<button class="fold" data-fold="${esc(c.id)}" aria-expanded="${!closed}">`}${catIcon(c,true)}<h2>${esc(c.name)}</h2>${list.some(i=>i.b)?'<span class="ydot" title="Has things to buy"></span>':''}</button><button class="chev fold" data-fold="${esc(c.id)}" aria-label="${closed?'Open':'Close'} ${esc(c.name)}">${CHEV}</button></div><div class="body">`;
   h+=list.map(i=>rowHTML(i,{inList:true})).join('');
   if(edit&&!f)h+=`<button class="add" data-addcat="${esc(c.id)}"><span>+</span>Add to ${esc(c.name)}</button>`;
   h+=`</div></section>`;
@@ -494,7 +517,7 @@ function renderList(){
 function groupCards(items,opts){
  let h='';
  S.cats.forEach(c=>{const list=ordered(c.id).filter(i=>items.includes(i));if(!list.length)return;
-  h+=`<section class="card grp"><div class="cat">${catIcon(c,false)}<h2>${esc(c.name)}</h2></div><div class="body">${list.map(i=>rowHTML(i,opts)).join('')}</div></section>`});
+  h+=`<section class="card grp" data-k="${esc(c.id)}"><div class="cat">${catIcon(c,false)}<h2>${esc(c.name)}</h2></div><div class="body">${list.map(i=>rowHTML(i,opts)).join('')}</div></section>`});
  return h;
 }
 function renderPicker(){
@@ -521,10 +544,10 @@ function renderShop(){
  h+=`<div class="sub" id="sub" style="margin:8px 2px 0"></div><div class="shopv" style="${vars(cur)}">`;
  h+=groupCards(here,{dots:isAll});
  if(!here.length&&!untagged.length)h+=`<div class="empty">${FRIDGE}<b>All done${isAll?'':' at '+esc(cur.name)}.</b><span>Nothing left to get here.</span></div>`;
- if(bas.length)h+=`<section class="card basket"><div class="cat"><span class="cart">${CART}</span><h2>In the basket</h2><span class="note">tap to undo</span></div><div class="body">${bas.map(i=>rowHTML(i)).join('')}</div></section>`;
- if(untagged.length)h+=`<section class="card aside"><div class="cat"><h2 class="label">No shop set yet</h2></div><div class="body">${untagged.map(i=>rowHTML(i)).join('')}</div></section>`;
- if(away.length)h+=`<section class="card away"><div class="cat"><h2 class="label">Not at ${esc(cur.name)}</h2></div><div class="body">${away.map(i=>rowHTML(i,{dots:true})).join('')}</div></section>`;
- h+=`<button class="done" id="doneShop">${CHECK}Done shopping</button></div>`;
+ if(bas.length)h+=`<section class="card basket" data-k="basket"><div class="cat"><span class="cart">${CART}</span><h2>In the basket</h2><span class="note">tap to undo</span></div><div class="body">${bas.map(i=>rowHTML(i)).join('')}</div></section>`;
+ if(untagged.length)h+=`<section class="card aside" data-k="aside"><div class="cat"><h2 class="label">No shop set yet</h2></div><div class="body">${untagged.map(i=>rowHTML(i)).join('')}</div></section>`;
+ if(away.length)h+=`<section class="card away" data-k="away"><div class="cat"><h2 class="label">Not at ${esc(cur.name)}</h2></div><div class="body">${away.map(i=>rowHTML(i,{dots:true})).join('')}</div></section>`;
+ h+=`<button class="done" id="doneShop" data-k="done">${CHECK}Done shopping</button></div>`;
  return h;
 }
 let headD=1,headT=0,headV=0,headRaf=0,headAt=0,headCan=true; // distance, progress, speed
@@ -592,13 +615,27 @@ function render(){
  v.classList.toggle('listv',tab==='list');
  v.classList.toggle('editing',tab==='list'&&edit);
  $('view').style.setProperty('--hh',v.querySelector('.stick').offsetHeight+'px'); // now, so the list never jumps
- $('main').classList.toggle('swipey',tab==='shop');
  requestAnimationFrame(fitText);
- renderSub();
+ renderSub();savePlace();
 }
-const sheetOpen=()=>!!$('sheetRoot').innerHTML;
+const sheetOpen=()=>!!$('sheetRoot').querySelector('.scrim:not(.out)');
 
 /* ================= delight helpers ================= */
+function glide(fn){ // redraw, then let cards and rows slide from where they were instead of jumping
+ if(REDUCE()){fn();return}
+ const v=$('view'),spot=()=>new Map([...v.querySelectorAll('[data-k],.row')].map(e=>[e.dataset.k||(e.parentNode.parentNode.dataset.k+'/'+e.dataset.id),{e,y:e.getBoundingClientRect().top}]));
+ const was=spot();fn();
+ const now=spot(),o={duration:260,easing:'cubic-bezier(.3,.8,.3,1)'};
+ const moved=k=>was.has(k)?was.get(k).y-now.get(k).y:null;
+ now.forEach(({e},k)=>{
+  if(e.dataset.k){const d=moved(k);if(d===null)e.animate({opacity:[0,1]},o);else if(Math.abs(d)>1&&Math.abs(d)<innerHeight)e.animate({transform:[`translateY(${d}px)`,'none']},o);return}
+  if(e.classList.contains('drop'))return;
+  const c=e.parentNode.parentNode.dataset.k,d=moved(k);
+  if(!was.has(c))return;
+  if(d===null||!was.get(k).e.offsetHeight&&!was.get(k).y)e.animate({opacity:[0,1]},o);
+  else{const own=d-moved(c);if(Math.abs(own)>1&&Math.abs(own)<innerHeight)e.animate({transform:[`translateY(${own}px)`,'none']},o)}
+ });
+}
 function go(fn){ // change page; the shop card grows into the shop header (and back), where supported
  if(!document.startViewTransition||REDUCE()){fn();return}
  try{document.startViewTransition(()=>{fn();fitText()})}catch(e){fn()}
@@ -620,16 +657,53 @@ const flash=(o,ms)=>{anim=o;setTimeout(()=>{anim={}},ms)};
 
 /* ================= toast + sheets ================= */
 let toastT;
-function toast(msg,undo){
- const t=$('toast');t.innerHTML=`<span>${esc(msg)}</span>${undo?'<button id="undo">Undo</button>':''}`;t.hidden=false;
+function toast(msg,undo,label='Undo'){
+ const t=$('toast');t.innerHTML=`<span>${esc(msg)}</span>${undo?`<button id="undo">${label}</button>`:''}`;t.hidden=false;
  if(undo)$('undo').onclick=()=>{undo();t.hidden=true};
- clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,4500);
+ clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,undo?6000:4500);
 }
-function closeSheet(){$('sheetRoot').innerHTML=''}
-function openSheet(html,bind){
+function closeSheet(){ // slides away from wherever the finger left it
+ const el=$('sheetRoot').querySelector('.scrim:not(.out)');if(!el)return;
+ if(el.contains(document.activeElement))document.activeElement.blur();
+ if(REDUCE()){el.remove();return}
+ el.classList.add('out');const sh=el.firstElementChild,o={duration:220,easing:'cubic-bezier(.4,0,.7,.4)',fill:'forwards'};
+ el.animate({backgroundColor:'transparent'},o);sh.animate({transform:'translateY(100%)'},o);setTimeout(()=>el.remove(),220);
+}
+function openSheet(html,bind,dismiss){ // dismiss = what pulling it down or tapping outside does; without it, unsaved changes can be brought back
  $('sheetRoot').innerHTML=`<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
- $('scrim').addEventListener('click',e=>{if(e.target.id==='scrim')closeSheet()});
+ const el=$('scrim'),sh=el.firstElementChild;let dirty=false;
+ ['input','change'].forEach(n=>sh.addEventListener(n,()=>{dirty=true}));
+ sh.addEventListener('click',e=>{if(e.target.closest('.chip'))dirty=true});
+ const away=()=>{
+  if(dismiss){dismiss();return}
+  closeSheet();
+  if(dirty)toast('Changes not saved',()=>{el.getAnimations({subtree:true}).forEach(a=>a.cancel());el.classList.remove('out');sh.style.transform='';$('sheetRoot').replaceChildren(el)},'Keep editing');
+ };
+ el.addEventListener('click',e=>{if(e.target===el)away()});
+ sh.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();const ok=sh.querySelector('.btn.on');if(sh.querySelectorAll('input').length===1&&ok)ok.click();else e.target.blur()}});
+ // pull down to close: starts only when the sheet's own content is at its top
+ let d=null;
+ sh.addEventListener('touchstart',e=>{d=e.touches.length===1&&sh.scrollTop<=0?{x:e.touches[0].clientX,y:e.touches[0].clientY,dy:0,on:false,t:Date.now()}:null},{passive:true});
+ sh.addEventListener('touchmove',e=>{
+  if(!d)return;const dx=e.touches[0].clientX-d.x,dy=e.touches[0].clientY-d.y;
+  if(!d.on){if(dy<=0||Math.abs(dx)>dy){if(Math.abs(dx)>6||dy<-2)d=null;return}d.on=true;sh.style.transition='none'}
+  e.preventDefault();d.dy=Math.max(0,dy);sh.style.transform=`translateY(${d.dy}px)`;
+ },{passive:false});
+ const up=()=>{
+  if(!d)return;const g=d;d=null;if(!g.on)return;
+  if(g.dy>sh.offsetHeight*.3||g.dy>40&&g.dy/Math.max(1,Date.now()-g.t)>.5)away();
+  else{sh.style.transition='transform var(--slow) var(--ease)';sh.style.transform=''}
+ };
+ sh.addEventListener('touchend',up);sh.addEventListener('touchcancel',up);
  bind();
+}
+// keep a sheet above the keyboard
+if(window.visualViewport){const vv=visualViewport,fit=()=>{const r=document.documentElement.style;r.setProperty('--kb',Math.max(0,innerHeight-vv.height-vv.offsetTop)+'px');r.setProperty('--vh',vv.height+'px');
+ const a=document.activeElement;if(sheetOpen()&&a&&a.closest('.sheet'))a.scrollIntoView({block:'nearest'})};vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
+function removeItem(it){ // an item, with whatever is inside it; Undo puts back only what was removed
+ const gone=S.items.map((x,i)=>({x,i})).filter(({x})=>x.id===it.id||x.p===it.id);
+ S.items=S.items.filter(x=>x.id!==it.id&&x.p!==it.id);persist();glide(render);
+ toast(`Deleted ${it.n}${gone.length>1?` and ${gone.length-1} inside`:''}`,()=>{gone.forEach(({x,i})=>S.items.splice(i,0,x));persist();glide(render)});
 }
 function itemSheet(it,isNew){
  const draft={...it,s:{...(it.s||{})}};
@@ -637,7 +711,7 @@ function itemSheet(it,isNew){
  const chips=()=>`<div class="chips">${S.shops.map(s=>`<button type="button" class="chip" style="${vars(s)}" data-s="${esc(s.id)}" aria-pressed="${!!draft.s[s.id]}"><i></i>${esc(s.name)}</button>`).join('')}</div>`;
  const parentOpts=()=>`<option value="">— top level —</option>`+parents(draft.c).map(p=>`<option value="${esc(p.id)}"${p.id===draft.p?' selected':''}>${esc(p.n)}</option>`).join('');
  openSheet(`<h2>${isNew?'New item':'Edit item'}</h2>
-  <label class="fld"><span>Name</span><input id="fN" value="${esc(draft.n)}" autocomplete="off"></label>
+  <label class="fld"><span>Name</span><input id="fN" value="${esc(draft.n)}" autocomplete="off" enterkeyhint="done"></label>
   <label class="fld"><span>Category</span><select id="fC">${S.cats.map(c=>`<option value="${esc(c.id)}"${c.id===draft.c?' selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
   <label class="fld"><span>Inside (optional, e.g. Spices)</span><select id="fP">${parentOpts()}</select></label>
   <div class="fld"><span>Which shops have it?</span><div id="fS">${chips()}</div></div>
@@ -658,18 +732,14 @@ function itemSheet(it,isNew){
    }
    persist();closeSheet();render();
   };
-  if(!isNew)$('fDel').onclick=()=>{
-   const snap=JSON.stringify(S.items),gone=new Set([it.id,...kids(it.id).map(k=>k.id)]);
-   S.items=S.items.filter(x=>!gone.has(x.id));persist();closeSheet();render();
-   toast(`Deleted ${it.n}`,()=>{S.items=JSON.parse(snap);persist();render()});
-  };
+  if(!isNew)$('fDel').onclick=()=>{closeSheet();removeItem(it)};
  });
 }
 function catSheet(c){
  const isNew=!c;c=c||{id:'c'+uid(),name:''};
  const count=S.items.filter(i=>i.c===c.id).length;
  openSheet(`<h2>${isNew?'New category':'Category'}</h2>
-  <label class="fld"><span>Name</span><input id="cN" value="${esc(c.name)}" autocomplete="off"></label>
+  <label class="fld"><span>Name</span><input id="cN" value="${esc(c.name)}" autocomplete="off" enterkeyhint="done"></label>
   ${isNew?'':`<div class="acts" style="margin-top:0"><button class="btn" id="cUp">Move up</button><button class="btn" id="cDn">Move down</button></div>`}
   <div class="acts">${isNew?'':`<button class="btn danger" id="cDel"${count?' disabled':''}>${count?'Delete (empty it first)':'Delete'}</button>`}<span class="grow"></span><button class="btn" id="cX">Cancel</button><button class="btn on" id="cOk">${isNew?'Add':'Save'}</button></div>`,()=>{
   if(isNew)setTimeout(()=>$('cN').focus(),50);
@@ -678,11 +748,11 @@ function catSheet(c){
   if(isNew)return;
   const mv=d=>{const i=S.cats.indexOf(c),j=i+d;if(j<0||j>=S.cats.length)return;[S.cats[i],S.cats[j]]=[S.cats[j],S.cats[i]];persist();render()};
   $('cUp').onclick=()=>mv(-1);$('cDn').onclick=()=>mv(1);
-  $('cDel').onclick=()=>{if(count)return;S.cats=S.cats.filter(x=>x!==c);persist();closeSheet();render()};
+  $('cDel').onclick=()=>{if(count)return;const i=S.cats.indexOf(c);S.cats.splice(i,1);persist();closeSheet();glide(render);toast(`Deleted ${c.name}`,()=>{S.cats.splice(i,0,c);persist();glide(render)})};
  });
 }
 function shopsSheet(){
- const draw=()=>S.shops.map((s,i)=>{const cur=PAL_KEYS.find(k=>PAL[k]===theme(s));return `<div class="shopedit"><div class="top"><input class="sname" data-i="${i}" value="${esc(s.name)}" aria-label="Shop name"><button class="xbtn" data-rm="${i}" aria-label="Remove ${esc(s.name)}">×</button></div><div class="sw" data-i="${i}">${PAL_KEYS.map(k=>`<button type="button" data-c="${k}" style="--b:${PAL[k].b};--a:${PAL[k].a}" aria-label="${esc(PAL[k].n)}" aria-pressed="${k===cur}"><span></span></button>${k==='sand'?'<i class="br"></i>':''}`).join('')}</div></div>`}).join('');
+ const draw=()=>S.shops.map((s,i)=>{const cur=PAL_KEYS.find(k=>PAL[k]===theme(s));return `<div class="shopedit"><div class="top"><input class="sname" data-i="${i}" value="${esc(s.name)}" aria-label="Shop name" enterkeyhint="done"><button class="xbtn" data-rm="${i}" aria-label="Remove ${esc(s.name)}">×</button></div><div class="sw" data-i="${i}">${PAL_KEYS.map(k=>`<button type="button" data-c="${k}" style="--b:${PAL[k].b};--a:${PAL[k].a}" aria-label="${esc(PAL[k].n)}" aria-pressed="${k===cur}"><span></span></button>${k==='sand'?'<i class="br"></i>':''}`).join('')}</div></div>`}).join('');
  openSheet(`<h2>Shops</h2><div id="sL">${draw()}</div><div class="acts"><button class="btn" id="sAdd">+ Add shop</button><span class="grow"></span><button class="btn on" id="sOk">Done</button></div>`,()=>{
   const names=()=>$('sL').querySelectorAll('input').forEach(inp=>{const s=S.shops[+inp.dataset.i];if(s&&inp.value.trim())s.name=inp.value.trim()});
   $('sL').onclick=e=>{
@@ -692,7 +762,7 @@ function shopsSheet(){
    else{b.dataset.sure=1;b.textContent='Remove?';b.classList.add('sure')}};
   $('sAdd').onclick=()=>{names();S.shops.push({id:'s'+uid(),name:'New shop'});$('sL').innerHTML=draw();const ins=$('sL').querySelectorAll('input');ins[ins.length-1].select()};
   $('sOk').onclick=()=>{names();persist();closeSheet();render()};
- });
+ },()=>$('sOk').click()); // changes here apply straight away, so closing keeps them
 }
 
 /* ================= backup: export + import =================
@@ -743,10 +813,15 @@ function importList(){
 }
 
 /* ================= taps ================= */
-const toTop=()=>{$('main').scrollTop=0;headT=headV=0;headPaint()};
+document.addEventListener('touchstart',()=>{},{passive:true}); // iOS shows pressed states only when something listens for touches
+$('view').addEventListener('keydown',e=>{if(e.target.id==='q'&&e.key==='Enter')e.target.blur()});
+$('main').addEventListener('touchmove',()=>{const a=document.activeElement;if(a&&a.id==='q')a.blur()},{passive:true}); // scrolling the results puts the keyboard away
+const toTop=(p=0)=>{const m=$('main');m.scrollTop=p;headT=Math.min(1,m.scrollTop/headD);headV=0;headPaint()};
+const leave=()=>{places[screen()]=q.trim()?0:$('main').scrollTop}; // going back later returns to this spot
 $('view').addEventListener('input',e=>{if(e.target.id!=='q')return;q=e.target.value;const pos=e.target.selectionStart;render();toTop();const n=$('q');n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}});
 $('view').addEventListener('click',e=>{
  const t=e.target,on=sel=>t.closest(sel);
+ if(on('.del')){const it=byId(on('.row').dataset.id);if(it)removeItem(it);return}
  if(suppress||on('.handle'))return;
  // header + edit tools
  if(on('#ttl')){ti=(ti+1)%TITLES.length;try{localStorage.setItem('compra-title',String(ti))}catch(_){};titleFlip=true;render();setTimeout(()=>{titleFlip=false},500);return}
@@ -759,13 +834,13 @@ $('view').addEventListener('click',e=>{
  if(on('#quickAdd')){const n=q.trim();q='';itemSheet({id:uid(),n,c:(S.cats[0]||{}).id,p:'',s:{},b:true},true);return}
  const ec=on('[data-cat]');if(ec){catSheet(S.cats.find(c=>c.id===ec.dataset.cat));return}
  const ad=on('[data-addcat]');if(ad){itemSheet({id:uid(),n:'',c:ad.dataset.addcat,p:'',s:{},b:false},true);return}
- const fo=on('.fold');if(fo){const id=fo.dataset.fold;if(opened.has(id))opened.delete(id);else{opened.add(id);wiggle=id;setTimeout(()=>{wiggle=null},800)}render();return}
+ const fo=on('.fold');if(fo){const id=fo.dataset.fold;if(opened.has(id))opened.delete(id);else{opened.add(id);wiggle=id;setTimeout(()=>{wiggle=null},800)}glide(render);return}
  // navigation
- if(on('#goShop')){go(()=>{tab='shop';shop=null;edit=false;q='';render();toTop()});return}
+ if(on('#goShop')){leave();go(()=>{tab='shop';shop=null;edit=false;q='';render();toTop()});return}
  if(on('#backList')){goBack();return}
  if(on('#backShops')){goBack();return}
  if(on('#doneShop')){go(()=>{basket=[];shop=null;tab='list';render();toTop()});return}
- const ch=on('[data-shop]');if(ch){const id=ch.dataset.shop;go(()=>{shop=id;render();toTop()});return}
+ const ch=on('[data-shop]');if(ch){const id=ch.dataset.shop;leave();go(()=>{shop=id;render();toTop()});return}
  // ticking items
  const r=on('.row');if(!r)return;
  const it=byId(r.dataset.id);if(!it)return;
@@ -777,12 +852,12 @@ $('view').addEventListener('click',e=>{
  const left=()=>S.items.filter(i=>i.b&&(shop===ALL||(i.s&&i.s[shop]))).length,before=left();
  if(r.closest('.basket')){it.b=true;basket=basket.filter(x=>x!==it.id)}
  else{it.b=false;basket.push(it.id);flash({id:it.id,k:'drop'},500)}
- persist();render();
+ persist();glide(render);
  if(before>0&&left()===0)confetti(shopObj(shop));
 });
 
 /* ================= swipe right to go back (picker and shops) ================= */
-function backStep(){if(shop){shop=null}else{tab='list'}render();toTop()}
+function backStep(){if(shop){shop=null}else{tab='list'}render();toTop(places[screen()])}
 function goBack(){go(backStep)}
 (()=>{
  const m=$('main');let sw=null;
@@ -812,6 +887,39 @@ function goBack(){go(backStep)}
   }else{slide('',T);v.style.opacity='';setTimeout(()=>{v.style.transition='';slide('','')},240)}
  };
  m.addEventListener('touchend',end);m.addEventListener('touchcancel',end);
+})();
+
+/* ================= swipe an item left to delete (the list) ================= */
+(()=>{
+ const v=$('view'),W=92;let g=null,open=null; // W = how far a row rests open, showing Delete
+ const move=(el,x,t)=>{el.style.transition=t?'transform var(--fast) var(--ease)':'none';el.style.transform=x?`translateX(${-x}px)`:''};
+ const shut=el=>{move(el,0,true);setTimeout(()=>{if(el===open||g&&g.el===el)return;el.querySelector('.del')?.remove();el.classList.remove('swiped');el.style.transition='';el.closest('.card')?.classList.remove('swiping')},200)};
+ const quiet=()=>{suppress=true;setTimeout(()=>suppress=false,350)};
+ v.addEventListener('touchstart',e=>{
+  g=null;const el=e.target.closest('.row');
+  if(open&&!open.isConnected)open=null;
+  if(open&&!e.target.closest('.del')){const o=open;open=null;shut(o);quiet();if(el!==o)return}
+  if(tab!=='list'||drag||!el||e.touches.length!==1||e.target.closest('.handle,.del'))return;
+  g={el,x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,on:false,t:Date.now()};
+ },{passive:true});
+ v.addEventListener('touchmove',e=>{
+  if(!g)return;const dx=g.x-e.touches[0].clientX,dy=Math.abs(e.touches[0].clientY-g.y);
+  if(!g.on){
+   if(dy>10&&dy>Math.abs(dx)||dx<-10){g=null;return}
+   if(dx<12||dx<dy*1.4)return;
+   g.on=true;g.x-=11;const c=g.el;c.classList.add('swiped');c.closest('.card').classList.add('swiping');
+   if(!c.querySelector('.del'))c.insertAdjacentHTML('beforeend','<span class="del">Delete</span>');
+  }
+  e.preventDefault();g.dx=Math.max(0,g.x-e.touches[0].clientX);move(g.el,g.dx);
+ },{passive:false});
+ const end=e=>{
+  if(!g)return;const s=g;g=null;if(!s.on)return;quiet();
+  const w=s.el.offsetWidth,it=byId(s.el.dataset.id);
+  if(e.type==='touchend'&&it&&s.dx>w*.55){move(s.el,w+20,true);setTimeout(()=>removeItem(it),160)}
+  else if(e.type==='touchend'&&(s.dx>W*.6||s.dx>24&&s.dx/Math.max(1,Date.now()-s.t)>.4)){open=s.el;move(s.el,W,true)}
+  else shut(s.el);
+ };
+ v.addEventListener('touchend',end);v.addEventListener('touchcancel',end);
 })();
 
 /* ================= drag to reorder (edit mode) ================= */

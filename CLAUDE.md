@@ -15,6 +15,7 @@ Published with GitHub Pages. See `README.md` for the file list and how to update
 
 - All layout, styles and logic are in `index.html`. Reuse the colour and motion tokens in `:root` and the four type styles described there.
 - The list is in `localStorage` under `compra-v1`. Don't rename that key or change the data shape without migrating it, or the saved list is lost. Old backups must still import.
+- `compra-place` remembers the open shop and the basket for 3 hours, so a trip survives iOS closing the app. It holds ids only and can be lost safely.
 - The "account" sync code in `persist()` is unused (`col` is always null). Don't connect it.
 - Escape anything the user typed with `esc()` before putting it in HTML.
 
