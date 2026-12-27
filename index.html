@@ -535,14 +535,14 @@ function renderShop(){
  const cur=shop&&shopObj(shop);
  if(!cur){shop=null;return renderPicker()}
  const isAll=shop===ALL,need=S.items.filter(i=>i.b);
- const here=isAll?need.filter(hasShops):need.filter(i=>i.s&&i.s[shop]);
- const untagged=need.filter(i=>!hasShops(i));
+ const here=isAll?need:need.filter(i=>i.s&&i.s[shop]); // Anywhere = everything to buy, by category, as if shops didn't exist
+ const untagged=isAll?[]:need.filter(i=>!hasShops(i));
  const away=isAll?[]:need.filter(i=>hasShops(i)&&!(i.s&&i.s[shop]));
  const bas=basket.map(byId).filter(Boolean);
  let h=`<div class="stick"><button class="btn back" id="backShops">${BACK}Shops</button>`;
  h+=`<div class="hero" style="${vars(cur)};view-transition-name:${vtn(cur.id)}"><div class="name fit">${esc(cur.name)}</div><div class="hcount"><b>${isAll?need.length:here.length}</b>to get</div></div></div>`;
  h+=`<div class="sub" id="sub" style="margin:8px 2px 0"></div><div class="shopv" style="${vars(cur)}">`;
- h+=groupCards(here,{dots:isAll});
+ h+=groupCards(here);
  if(!here.length&&!untagged.length)h+=`<div class="empty">${FRIDGE}<b>All done${isAll?'':' at '+esc(cur.name)}.</b><span>Nothing left to get here.</span></div>`;
  if(bas.length)h+=`<section class="card basket" data-k="basket"><div class="cat"><span class="cart">${CART}</span><h2>In the basket</h2><span class="note">tap to undo</span></div><div class="body">${bas.map(i=>rowHTML(i)).join('')}</div></section>`;
  if(untagged.length)h+=`<section class="card aside" data-k="aside"><div class="cat"><h2 class="label">No shop set yet</h2></div><div class="body">${untagged.map(i=>rowHTML(i)).join('')}</div></section>`;
