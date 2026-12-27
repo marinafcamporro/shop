@@ -74,7 +74,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .back svg{width:15px;height:15px;stroke-width:2.4}
 .gobtn{flex:none;width:56px;height:56px;border-radius:50%;border:0;background:var(--yel);color:#111;display:grid;place-items:center;transition:transform var(--fast),filter var(--fast)}
 .gobtn:active{transform:scale(.94);filter:brightness(.95)}
-.gobtn svg{width:26px;height:26px;stroke-width:1.9}
+.gobtn svg{width:28px;height:28px;stroke-width:1.7}
 .tools{display:flex;gap:8px;align-items:center;margin-bottom:4px}
 .search{flex:1;width:100%;min-height:42px;border:0;border-radius:12px;background:var(--card);padding:0 14px;font-size:16px}
 .search:focus{outline:1.5px solid var(--ink)}
@@ -130,8 +130,14 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .cicon{flex:none;width:24px;height:24px;display:grid;place-items:center;color:var(--ink)}
 .cicon svg{width:22px;height:22px;stroke-width:1.7}
 .ydot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--yel);margin-left:2px}
-.listv .card{background:var(--card);border:1.5px solid transparent;border-radius:16px;margin-top:8px;padding:0 8px 0 12px;box-shadow:0 1px 0 light-dark(rgba(0,0,0,.05),rgba(255,255,255,.04)),var(--edge)}
-.listv .card:first-of-type{margin-top:16px}.listv .stick+.card{margin-top:8px}
+.listv .card{background:var(--card);border:0;border-radius:18px;margin-top:6px;padding:0 10px 0 14px}
+/* the list's category names are calmer than inside a shop: normal letters, no outline, the dot at the end of the row */
+.listv .cat h2{font-size:17px;font-weight:600;font-variation-settings:"wdth" 100;text-transform:none;letter-spacing:-.005em;line-height:1.2}
+.listv .cat h2::first-letter{text-transform:uppercase}
+.listv .fold:not(.chev){min-height:56px;gap:12px}
+.listv .chev{opacity:.6}.listv .chev svg{width:13px;height:13px;stroke-width:2}
+.listv .ydot{margin:0 6px 0 auto}
+.listv .card:first-of-type{margin-top:16px}.listv .stick+.card{margin-top:6px}
 .listv .body{padding-bottom:4px}
 .shopv .card.grp{background:var(--card);border:1.5px solid transparent;border-radius:16px;margin-top:8px;padding:0 8px 0 12px;box-shadow:0 1px 0 light-dark(rgba(0,0,0,.05),rgba(255,255,255,.04)),var(--edge)}
 .shopv .card.grp:first-child{margin-top:16px}
@@ -341,7 +347,7 @@ const uid=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const REDUCE=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
 const svg=(vb,body,cls='')=>`<svg class="ico ${cls}" viewBox="${vb}">${body}</svg>`;
 const CHECK='<svg viewBox="0 0 12 12" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>';
-const CART=svg('0 0 24 24','<path d="M3 4h2.5l2.2 11h10.6L20.5 8H6.6"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/>');
+const CART=svg('0 0 24 24','<path d="M2.6 4.4h1.5a1.4 1.4 0 011.4 1.1l1.7 8.3a1.9 1.9 0 001.9 1.5h7.6a1.9 1.9 0 001.8-1.4l1.6-5.8H6"/><g fill="currentColor" stroke="none"><circle cx="9.4" cy="19.3" r="1.55"/><circle cx="16.6" cy="19.3" r="1.55"/></g>');
 const CHEV=svg('0 0 16 16','<path d="M3.5 6l4.5 4.5L12.5 6"/>');
 const ROUTE=svg('0 0 24 24','<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.5" cy="6.5" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="17.5" r="1"/>');
 const BACK=svg('0 0 16 16','<path d="M10 3L5 8l5 5"/>');
