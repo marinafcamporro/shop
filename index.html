@@ -607,22 +607,23 @@ function settle(){ // never rest half-shrunk: once the scroll stops, glide to th
 $('main').addEventListener('scroll',()=>{headScroll();settle()},{passive:true});
 $('main').addEventListener('touchstart',()=>{touching=true},{passive:true});
 ['touchend','touchcancel'].forEach(n=>$('main').addEventListener(n,e=>{touching=e.touches.length>0;settle()},{passive:true}));
-function fitText(){ // shrink big names until they fit their box
+function fitNames(){ // shrink big names until they fit their box
  document.querySelectorAll('.fit').forEach(el=>{
   el.style.fontSize='';let fs=parseFloat(getComputedStyle(el).fontSize);
   while(fs>13&&el.scrollWidth>el.clientWidth+1){fs-=2;el.style.fontSize=fs+'px'}
  });
- stickHead();
 }
+function fitText(){fitNames();stickHead()}
 function render(){
  if(drag)return; // never redraw under a finger mid-drag
  const v=$('view');
  v.innerHTML=tab==='list'?renderList():renderShop();
  v.classList.toggle('listv',tab==='list');
  v.classList.toggle('editing',tab==='list'&&edit);
- $('view').style.setProperty('--hh',v.querySelector('.stick').offsetHeight+'px'); // now, so the list never jumps
+ renderSub();fitNames(); // fill the heading before measuring it: a missing line would move the whole list
+ v.style.setProperty('--hh',v.querySelector('.stick').offsetHeight+'px'); // now, so the list never jumps
  requestAnimationFrame(fitText);
- renderSub();savePlace();
+ savePlace();
 }
 const sheetOpen=()=>!!$('sheetRoot').querySelector('.scrim:not(.out)');
 
