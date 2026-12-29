@@ -79,7 +79,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .search{flex:1;width:100%;min-height:42px;border:0;border-radius:12px;background:var(--card);padding:0 14px;font-size:16px}
 .search:focus{outline:1.5px solid var(--ink)}
 .rbtn{flex:none;width:42px;height:42px;border-radius:50%;border:0;background:var(--card);color:var(--ink);display:grid;place-items:center;box-shadow:var(--edge)}
-.rbtn svg{width:19px;height:19px;stroke-width:1.9}
+.rbtn svg{width:19px;height:19px;stroke-width:1.9}.rbtn[hidden]{display:none}
 .rbtn.on{background:var(--ink);color:var(--bg);box-shadow:none}
 .rbtn:active{transform:scale(.94)}
 .shopbar{display:flex;align-items:center;justify-content:space-between;margin:24px 0 8px}.shopbar span{padding-left:2px}.shopbar .rbtn{width:36px;height:36px}.shopbar .rbtn svg{width:16px;height:16px}
@@ -352,6 +352,7 @@ const CHEV=svg('0 0 16 16','<path d="M3.5 6l4.5 4.5L12.5 6"/>');
 const ROUTE=svg('0 0 24 24','<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.5" cy="6.5" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="17.5" r="1"/>');
 const BACK=svg('0 0 16 16','<path d="M10 3L5 8l5 5"/>');
 const PEN=svg('0 0 24 24','<path d="M14.5 5.5l4 4L8 20H4v-4z"/><path d="M12.5 7.5l4 4"/>');
+const SEND=svg('0 0 24 24','<path d="M12 15.2V3.8M7.8 7.8L12 3.6l4.2 4.2"/><path d="M8 11H6.6A1.6 1.6 0 005 12.6v6.2a1.6 1.6 0 001.6 1.6h10.8a1.6 1.6 0 001.6-1.6v-6.2a1.6 1.6 0 00-1.6-1.6H16"/>');
 const TICK=svg('0 0 24 24','<path d="M5 12.5l4.5 4.5L19 7"/>');
 const GRIP=svg('0 0 20 20','<path d="M4 7h12M4 10h12M4 13h12"/>');
 const FRIDGE=svg('0 0 64 64','<rect x="16" y="6" width="32" height="52" rx="6"/><path d="M16 26h32"/><path d="M22 14v6M22 32v8"/><path d="M27 45c2.5 2.5 7.5 2.5 10 0"/><circle cx="28" cy="40" r=".8"/><circle cx="36" cy="40" r=".8"/>','fridge');
@@ -497,12 +498,13 @@ function rowHTML(it,{dots=false,inList=false}={}){
 function renderSub(){
  const el=$('sub');if(!el)return;
  el.textContent=`${needCount()} to buy`;
+ const b=$('sendList');if(b)b.hidden=!needCount(); // nothing to buy, nothing to send
 }
 function renderList(){
  const f=q.trim().toLowerCase();
  const [word,lang]=TITLES[ti];
  let h=`<div class="stick"><div class="head"><div style="flex:1"><h1 class="big fit${titleFlip?' flip':''}" id="ttl" dir="auto" lang="${lang}">${word}</h1><div class="sub" id="sub"></div></div>${edit?'':`<button class="gobtn" id="goShop" aria-label="Go shopping">${CART}</button>`}</div>`;
- h+=`<div class="tools"><input class="search" id="q" type="search" placeholder="Search the master list" value="${esc(q)}" autocomplete="off" enterkeyhint="search"><button class="rbtn${edit?' on':''}" id="editBtn" aria-label="${edit?'Done editing':'Edit list'}">${edit?TICK:PEN}</button></div></div>`;
+ h+=`<div class="tools"><input class="search" id="q" type="search" placeholder="Search the master list" value="${esc(q)}" autocomplete="off" enterkeyhint="search">${edit?'':`<button class="rbtn" id="sendList" aria-label="Send list" hidden>${SEND}</button>`}<button class="rbtn${edit?' on':''}" id="editBtn" aria-label="${edit?'Done editing':'Edit list'}">${edit?TICK:PEN}</button></div></div>`;
  if(edit)h+=`<div class="legend"><span>Tap an item or a category name to edit it. Drag ≡ to reorder.</span></div><div class="look" role="group" aria-label="Appearance"><span class="label">Look</span>${[['light','Light'],['dark','Dark'],['','Phone']].map(([k,l])=>`<button type="button" data-look="${k}" aria-pressed="${look()===k}">${l}</button>`).join('')}</div><div class="backup" role="group" aria-label="Backup"><span class="label">Backup</span><button type="button" id="exportBtn">Export</button><button type="button" id="importBtn">Import</button><small>${lastBackupText()}</small></div>`;
  if(S.fresh&&!f)h+=`<div class="welcome"><b>Bring your list over</b><span>Import the backup file from Claude to start with your real list.</span><button class="btn on" id="welcomeImport">Import list</button></div>`;
  let any=false;
@@ -780,6 +782,16 @@ function lastBackupText(){
  const d=Math.floor((Date.now()-t)/864e5);
  return 'Last backup '+(d<1?'today':d===1?'yesterday':d+' days ago')+'.';
 }
+function listText(){ // what's left to buy, by category, as a plain message
+ const up=t=>t.charAt(0).toUpperCase()+t.slice(1);
+ const groups=S.cats.map(c=>[up(c.name),...ordered(c.id).filter(i=>i.b).map(i=>'• '+i.n)]).filter(g=>g.length>1);
+ return [`Shopping list (${needCount()})`,...groups.map(g=>g.join('\n'))].join('\n\n');
+}
+async function sendList(){ // the phone's share menu; where there is none, copy it
+ const text=listText();
+ if(navigator.share)try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(text);toast('List copied')}catch(e){toast('Couldn’t send the list')}
+}
 async function exportList(){
  const data={app:'compra',version:1,saved:new Date().toISOString(),shops:S.shops,cats:S.cats,look:look(),items:S.items.map(i=>({id:i.id,n:i.n,c:i.c,p:i.p||'',s:i.s||{},b:!!i.b,o:i.o,t:i.t}))};
  const name='compra-backup-'+new Date().toISOString().slice(0,10)+'.json';
@@ -843,6 +855,7 @@ $('view').addEventListener('click',e=>{
  const ad=on('[data-addcat]');if(ad){itemSheet({id:uid(),n:'',c:ad.dataset.addcat,p:'',s:{},b:false},true);return}
  const fo=on('.fold');if(fo){const id=fo.dataset.fold;if(opened.has(id))opened.delete(id);else{opened.add(id);wiggle=id;setTimeout(()=>{wiggle=null},800)}glide(render);return}
  // navigation
+ if(on('#sendList')){sendList();return}
  if(on('#goShop')){leave();go(()=>{tab='shop';shop=null;edit=false;q='';render();toTop()});return}
  if(on('#backList')){goBack();return}
  if(on('#backShops')){goBack();return}
