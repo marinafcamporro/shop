@@ -5,6 +5,7 @@ My master shopping list, as an offline app for my iPhone.
 - Works with no signal once it has been opened once.
 - The list is saved **on the phone only**. Nothing about the list is in this repository.
 - Back up from the pencil (edit) screen: **Backup → Export**. Restore with **Import**.
+- Send what is left to buy as a message: the round button beside the pencil.
 
 ## Files
 
