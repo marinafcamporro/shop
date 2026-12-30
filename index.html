@@ -43,6 +43,10 @@ if(l)document.documentElement.classList.add(l==='light'?'fl':'fd')}
    meta    = 12.5px muted, sentence case (counts, hints) */
 .label{font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);line-height:1}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Arabic letters join up, so no tracking; it and Chinese need taller lines than the condensed capitals */
+:root:lang(ar) *{letter-spacing:0!important}
+:root:lang(ar) .head h1.big{padding-block:.3em;margin-block:-.24em}
+:root:is(:lang(ar),:lang(zh)) :is(.stick h1:not(.big),.sheet h2,.cat h2,.label,.aw b){line-height:1.25}
 html.fl{color-scheme:light!important}html.fd{color-scheme:dark!important}
 
 /* ===== base ===== */
@@ -172,6 +176,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .editing .row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .row.dragging{position:relative;z-index:3;background:var(--card);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
 .row.drop-before{box-shadow:inset 0 2px 0 var(--ink)}.row.drop-after{box-shadow:inset 0 -2px 0 var(--ink)}
+
+.pair{display:flex;gap:8px;margin-left:auto} /* Cancel and Save move to the next line together when the words are long */
 
 /* ===== shop picker ===== */
 .pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:4px}
@@ -448,7 +454,7 @@ function theme(s){
  return PAL[['sage','lavender','clay','rose','slate','sand'][Math.max(0,S.shops.indexOf(s))%6]];
 }
 const vars=s=>{const p=theme(s);return `--b:${p.b};--k:${p.k};--a:${p.a}`};
-const ALL='__all',ALLSHOP={id:ALL,name:'Anywhere',color:'plain'};
+const ALL='__all',ALLSHOP={id:ALL,get name(){return tr('anywhere')},color:'plain'};
 const shopObj=id=>id===ALL?ALLSHOP:S.shops.find(s=>s.id===id);
 const vtn=id=>'sc-'+String(id).replace(/[^a-zA-Z0-9_-]/g,''); // view-transition name per shop
 
@@ -485,41 +491,136 @@ function savePlace(){try{if(shop||basket.length)localStorage.setItem(PLACE,JSON.
 try{const p=JSON.parse(localStorage.getItem(PLACE)||'null');if(p&&Date.now()-p.t<3*36e5){
  basket=(p.basket||[]).filter(id=>byId(id)&&!byId(id).b);if(p.shop&&(p.shop===ALL||S.shops.some(s=>s.id===p.shop))){tab='shop';shop=p.shop}}}catch(e){}
 let ti=0;try{ti=(+localStorage.getItem('compra-title')||0)%TITLES.length}catch(e){}
+/* ================= interface language =================
+   The title picks it: tap Shop -> Compra -> ... Only the app's own words change, never items, categories or shop names.
+   Each line is in the order of TITLES. {0}, {1} are filled in by tr(); escape them first when the result goes in HTML. */
+const UI={
+ loading:['Loading','Cargando','Cargando','Chargement','Wird geladen','加载中','جارٍ التحميل'],
+ toBuy:['{0} to buy','{0} por comprar','{0} por mercar','{0} à acheter','{0} zu kaufen','要买 {0} 样','للشراء: {0}'],
+ goShopping:['Go shopping','Ir a comprar','Dir a mercar','Faire les courses','Einkaufen gehen','去购物','اذهب للتسوّق'],
+ search:['Search the master list','Buscar en la lista','Guetar na llista','Chercher dans la liste','Liste durchsuchen','搜索清单','ابحث في القائمة'],
+ sendList:['Send list','Enviar lista','Unviar llista','Envoyer la liste','Liste senden','发送清单','إرسال القائمة'],
+ editList:['Edit list','Editar lista','Editar llista','Modifier la liste','Liste bearbeiten','编辑清单','تعديل القائمة'],
+ doneEditing:['Done editing','Terminar de editar','Acabar d’editar','Terminer','Fertig','完成编辑','إنهاء التعديل'],
+ editHint:['Tap an item or a category name to edit it. Drag ≡ to reorder.','Toca un producto o una categoría para editarlos. Arrastra ≡ para reordenar.','Toca un productu o una categoría pa editalos. Arrastra ≡ pa reordenar.','Touche un article ou une catégorie pour les modifier. Fais glisser ≡ pour réordonner.','Tippe zum Bearbeiten auf einen Artikel oder eine Kategorie. Zum Sortieren ≡ ziehen.','点按商品或分类名称即可编辑。拖动 ≡ 调整顺序。','اضغط على منتج أو اسم فئة لتعديله. اسحب ≡ لإعادة الترتيب.'],
+ look:['Look','Aspecto','Aspectu','Thème','Design','外观','المظهر'],
+ light:['Light','Claro','Claru','Clair','Hell','浅色','فاتح'],
+ dark:['Dark','Oscuro','Escuru','Sombre','Dunkel','深色','داكن'],
+ phone:['Phone','Móvil','Móvil','Téléphone','Handy','跟随手机','حسب الهاتف'],
+ backup:['Backup','Copia','Copia','Sauvegarde','Backup','备份','نسخة احتياطية'],
+ export:['Export','Exportar','Esportar','Exporter','Exportieren','导出','تصدير'],
+ import:['Import','Importar','Importar','Importer','Importieren','导入','استيراد'],
+ noBackup:['No backup yet. Your list only lives on this phone.','Aún no hay copia. Tu lista solo está en este móvil.','Entá nun hai copia. La to llista namás ta nesti móvil.','Pas encore de sauvegarde. Ta liste n’existe que sur ce téléphone.','Noch kein Backup. Deine Liste ist nur auf diesem Handy.','还没有备份。清单只保存在这部手机上。','لا توجد نسخة احتياطية بعد. قائمتك محفوظة على هذا الهاتف فقط.'],
+ backupToday:['Last backup today.','Última copia: hoy.','Última copia: güei.','Dernière sauvegarde : aujourd’hui.','Letztes Backup: heute.','上次备份：今天。','آخر نسخة احتياطية: اليوم.'],
+ backupYesterday:['Last backup yesterday.','Última copia: ayer.','Última copia: ayeri.','Dernière sauvegarde : hier.','Letztes Backup: gestern.','上次备份：昨天。','آخر نسخة احتياطية: أمس.'],
+ backupDays:['Last backup {0} days ago.','Última copia: hace {0} días.','Última copia: hai {0} díes.','Dernière sauvegarde : il y a {0} jours.','Letztes Backup: vor {0} Tagen.','上次备份：{0} 天前。',n=>'آخر نسخة احتياطية: قبل '+(n===2?'يومين':n%100>=3&&n%100<=10?n+' أيام':n+' يومًا')+'.'],
+ welcome:['Bring your list over','Trae tu lista','Trai la to llista','Récupère ta liste','Hol deine Liste rüber','导入你的清单','انقل قائمتك'],
+ welcomeText:['Import the backup file from Claude to start with your real list.','Importa la copia de Claude para empezar con tu lista de verdad.','Importa la copia de Claude pa entamar cola to llista de verdá.','Importe la sauvegarde de Claude pour commencer avec ta vraie liste.','Importiere das Backup aus Claude, um mit deiner echten Liste zu starten.','导入来自 Claude 的备份文件，用你自己的清单开始。','استورد ملف النسخة الاحتياطية من Claude لتبدأ بقائمتك الحقيقية.'],
+ importList:['Import list','Importar lista','Importar llista','Importer la liste','Liste importieren','导入清单','استيراد القائمة'],
+ rename:['Rename {0}','Cambiar nombre de {0}','Camudar el nome de {0}','Renommer {0}','{0} umbenennen','重命名 {0}','إعادة تسمية {0}'],
+ open:['Open {0}','Abrir {0}','Abrir {0}','Ouvrir {0}','{0} öffnen','展开 {0}','فتح {0}'],
+ close:['Close {0}','Cerrar {0}','Zarrar {0}','Fermer {0}','{0} schließen','收起 {0}','إغلاق {0}'],
+ hasBuy:['Has things to buy','Hay cosas por comprar','Hai coses por mercar','Il y a des choses à acheter','Hier ist etwas zu kaufen','有要买的东西','فيها أشياء للشراء'],
+ addTo:['Add to {0}','Añadir a {0}','Amestar a {0}','Ajouter à {0}','Zu {0} hinzufügen','添加到 {0}','أضف إلى {0}'],
+ nothingCalled:['Nothing called “{0}”.','No hay nada llamado «{0}».','Nun hai nada que se llame «{0}».','Rien ne s’appelle « {0} ».','Nichts mit dem Namen „{0}“.','没有叫“{0}”的商品。','لا يوجد شيء باسم «{0}».'],
+ addNamed:['Add “{0}”','Añadir «{0}»','Amestar «{0}»','Ajouter « {0} »','„{0}“ hinzufügen','添加“{0}”','أضف «{0}»'],
+ newCategory:['New category','Nueva categoría','Categoría nueva','Nouvelle catégorie','Neue Kategorie','新分类','فئة جديدة'],
+ drag:['Drag to reorder','Arrastra para reordenar','Arrastra pa reordenar','Glisser pour réordonner','Zum Sortieren ziehen','拖动调整顺序','اسحب لإعادة الترتيب'],
+ list:['List','Lista','Llista','Liste','Liste','清单','القائمة'],
+ where:['Where are you going?','¿Adónde vas?','¿Ónde vas?','Tu vas où ?','Wohin gehst du?','你要去哪儿？','إلى أين تذهب؟'],
+ yourShops:['Your shops','Tus tiendas','Les tos tiendes','Tes magasins','Deine Läden','你的商店','متاجرك'],
+ manageShops:['Manage shops','Gestionar tiendas','Xestionar tiendes','Gérer les magasins','Läden verwalten','管理商店','إدارة المتاجر'],
+ or:['or','o','o','ou','oder','或','أو'],
+ anywhere:['Anywhere','Donde sea','Onde seya','N’importe où','Egal wo','哪儿都行','أي مكان'],
+ nothing:['Nothing to buy.','Nada que comprar.','Nada que mercar.','Rien à acheter.','Nichts zu kaufen.','没有要买的。','لا شيء للشراء.'],
+ fridge:['The fridge is happy.','La nevera está contenta.','La nevera ta contenta.','Le frigo est content.','Der Kühlschrank ist glücklich.','冰箱很开心。','الثلاجة سعيدة.'],
+ untagged:[n=>`${n} thing${n>1?'s':''} on your list ${n>1?'have':'has'} no shop set yet.`,n=>`${n} ${n>1?'cosas':'cosa'} de tu lista aún sin tienda.`,n=>`${n} ${n>1?'coses':'cosa'} de la to llista entá ensin tienda.`,n=>`${n} article${n>1?'s':''} de ta liste sans magasin pour l’instant.`,n=>`${n} ${n>1?'Sachen':'Sache'} auf deiner Liste noch ohne Laden.`,'清单上有 {0} 样还没选商店。','أشياء في قائمتك بلا متجر بعد: {0}'],
+ shops:['Shops','Tiendas','Tiendes','Magasins','Läden','商店','المتاجر'],
+ toGet:['to get','por coger','por coyer','à prendre','übrig','待买','متبقٍ'],
+ allDone:['All done.','Todo listo.','Too llisto.','C’est tout bon.','Alles erledigt.','都买齐了。','اكتمل كل شيء.'],
+ allDoneAt:['All done at {0}.','Todo listo en {0}.','Too llisto en {0}.','C’est tout bon chez {0}.','Alles erledigt bei {0}.','{0} 的都买齐了。','اكتمل كل شيء في {0}.'],
+ nothingLeft:['Nothing left to get here.','Aquí no queda nada por coger.','Equí nun queda nada por coyer.','Plus rien à prendre ici.','Hier gibt es nichts mehr zu holen.','这里没有要买的了。','لم يبقَ شيء لشرائه هنا.'],
+ basket:['In the basket','En la cesta','Na cesta','Dans le panier','Im Korb','已放入购物篮','في السلة'],
+ tapUndo:['tap to undo','toca para deshacer','toca pa desfacer','touche pour annuler','zum Zurücklegen tippen','点按撤销','اضغط للتراجع'],
+ noShop:['No shop set yet','Aún sin tienda','Entá ensin tienda','Pas encore de magasin','Noch ohne Laden','还没选商店','بلا متجر بعد'],
+ notAt:['Not at {0}','No está en {0}','Nun ta en {0}','Pas chez {0}','Nicht bei {0}','{0} 没有','غير متوفر في {0}'],
+ doneShopping:['Done shopping','Compra terminada','Compra acabada','Courses terminées','Einkauf fertig','购物完成','انتهى التسوّق'],
+ undo:['Undo','Deshacer','Desfacer','Annuler','Rückgängig','撤销','تراجع'],
+ notSaved:['Changes not saved','Cambios sin guardar','Cambios ensin guardar','Modifications non enregistrées','Änderungen nicht gespeichert','更改未保存','لم تُحفظ التغييرات'],
+ keepEditing:['Keep editing','Seguir editando','Siguir editando','Continuer','Weiter bearbeiten','继续编辑','متابعة التعديل'],
+ deleted:['Deleted {0}','{0}: borrado','{0}: borrao','{0} : supprimé','{0} gelöscht','已删除 {0}','حُذف: {0}'],
+ deletedInside:['Deleted {0} and {1} inside','{0}: borrado, con {1} dentro','{0}: borrao, con {1} dientro','{0} : supprimé, avec {1} à l’intérieur','{0} und {1} darin gelöscht','已删除 {0} 及其中 {1} 样','حُذف: {0}، وبداخله {1}'],
+ newItem:['New item','Nuevo producto','Productu nuevu','Nouvel article','Neuer Artikel','新商品','منتج جديد'],
+ editItem:['Edit item','Editar producto','Editar productu','Modifier l’article','Artikel bearbeiten','编辑商品','تعديل المنتج'],
+ name:['Name','Nombre','Nome','Nom','Name','名称','الاسم'],
+ category:['Category','Categoría','Categoría','Catégorie','Kategorie','分类','الفئة'],
+ inside:['Inside (optional, e.g. Spices)','Dentro de (opcional, p. ej. Especias)','Dientro de (opcional, p. ex. Especies)','Dans (facultatif, p. ex. Épices)','In (optional, z. B. Gewürze)','归入（可选，如香料）','ضمن (اختياري، مثل التوابل)'],
+ topLevel:['— top level —','— ninguno —','— nengún —','— aucun —','— keine Gruppe —','— 无 —','— لا شيء —'],
+ which:['Which shops have it?','¿Qué tiendas lo tienen?','¿Qué tiendes lu tienen?','Quels magasins l’ont ?','Welche Läden haben es?','哪些商店有？','أي المتاجر توفّره؟'],
+ del:['Delete','Borrar','Borrar','Supprimer','Löschen','删除','حذف'],
+ delEmpty:['Delete (empty it first)','Borrar (vacíala antes)','Borrar (vacíala enantes)','Supprimer (vide-la d’abord)','Löschen (erst leeren)','删除（请先清空）','حذف (أفرغها أولًا)'],
+ cancel:['Cancel','Cancelar','Encaboxar','Annuler','Abbrechen','取消','إلغاء'],
+ add:['Add','Añadir','Amestar','Ajouter','Hinzufügen','添加','إضافة'],
+ save:['Save','Guardar','Guardar','Enregistrer','Speichern','保存','حفظ'],
+ up:['Move up','Subir','Xubir','Monter','Nach oben','上移','نقل لأعلى'],
+ down:['Move down','Bajar','Baxar','Descendre','Nach unten','下移','نقل لأسفل'],
+ shopName:['Shop name','Nombre de la tienda','Nome de la tienda','Nom du magasin','Name des Ladens','商店名称','اسم المتجر'],
+ removeShop:['Remove {0}','Quitar {0}','Quitar {0}','Retirer {0}','{0} entfernen','移除 {0}','إزالة {0}'],
+ removeSure:['Remove?','¿Quitar?','¿Quitar?','Retirer ?','Entfernen?','移除？','إزالة؟'],
+ addShop:['Add shop','Añadir tienda','Amestar tienda','Ajouter un magasin','Laden hinzufügen','添加商店','إضافة متجر'],
+ newShop:['New shop','Tienda nueva','Tienda nueva','Nouveau magasin','Neuer Laden','新商店','متجر جديد'],
+ done:['Done','Listo','Llisto','Terminé','Fertig','完成','تم'],
+ message:['Shopping list ({0})','Lista de la compra ({0})','Llista de la compra ({0})','Liste de courses ({0})','Einkaufsliste ({0})','购物清单（{0}）','قائمة التسوّق ({0})'],
+ copied:['List copied','Lista copiada','Llista copiada','Liste copiée','Liste kopiert','清单已复制','نُسخت القائمة'],
+ sendFail:['Couldn’t send the list','No se pudo enviar la lista','Nun se pudo unviar la llista','Impossible d’envoyer la liste','Liste konnte nicht gesendet werden','清单发送失败','تعذّر إرسال القائمة'],
+ backupReady:['Backup ready','Copia lista','Copia llista','Sauvegarde prête','Backup bereit','备份已就绪','النسخة الاحتياطية جاهزة'],
+ backupSaved:['Backup saved','Copia guardada','Copia guardada','Sauvegarde enregistrée','Backup gespeichert','备份已保存','حُفظت النسخة الاحتياطية'],
+ badFile:['That file isn’t a Shop backup','Ese archivo no es una copia de Shop','Esi ficheru nun ye una copia de Shop','Ce fichier n’est pas une sauvegarde de Shop','Diese Datei ist kein Shop-Backup','这不是 Shop 的备份文件','هذا الملف ليس نسخة احتياطية من Shop'],
+ imported:['Imported {0} items','Productos importados: {0}','Productos importaos: {0}','Articles importés : {0}','Importierte Artikel: {0}','已导入 {0} 样商品','المنتجات المستوردة: {0}'],
+ replaceQ:['Replace your list?','¿Reemplazar tu lista?','¿Sustituyir la to llista?','Remplacer ta liste ?','Liste ersetzen?','替换你的清单？','استبدال قائمتك؟'],
+ replaceText:['This swaps the list on this phone for the {0} items in the file. You can undo straight after.','La lista de este móvil se cambia por la del archivo (productos: {0}). Puedes deshacerlo justo después.','La llista d’esti móvil camúdase pola del ficheru (productos: {0}). Pues desfacelo xusto dempués.','La liste de ce téléphone sera remplacée par celle du fichier (articles : {0}). Tu peux annuler juste après.','Die Liste auf diesem Handy wird durch die aus der Datei ersetzt (Artikel: {0}). Du kannst es direkt danach rückgängig machen.','这部手机上的清单会换成文件里的 {0} 样商品。之后可以马上撤销。','ستُستبدل القائمة على هذا الهاتف بالقائمة الموجودة في الملف (المنتجات: {0}). يمكنك التراجع بعد ذلك مباشرة.'],
+ replace:['Replace','Reemplazar','Sustituyir','Remplacer','Ersetzen','替换','استبدال']
+};
+function tr(k,...a){
+ const w=UI[k][ti]??UI[k][0],s=typeof w==='function'?w(...a):w.replace(/\{(\d)\}/g,(_,i)=>a[i]);
+ return TITLES[ti][1]==='ar'?'\u2067'+s+'\u2069':s; // Arabic reads right to left, even with an English name inside it
+}
+const applyLang=()=>{document.documentElement.lang=TITLES[ti][1]};
 const look=()=>S.look??'dark'; // never chosen = dark; '' = follow the phone
 function applyLook(){const r=document.documentElement;r.classList.toggle('fl',look()==='light');r.classList.toggle('fd',look()==='dark')}
 
 /* ================= rendering ================= */
 function rowHTML(it,{dots=false,inList=false}={}){
  const ds=dots?`<span class="dots">${S.shops.filter(s=>it.s&&it.s[s.id]).map(s=>`<i style="${vars(s)}" title="${esc(s.name)}"></i>`).join('')}</span>`:'';
- const hd=inList&&edit&&!q.trim()?`<span class="handle" aria-label="Drag to reorder">${GRIP}</span>`:'';
+ const hd=inList&&edit&&!q.trim()?`<span class="handle" aria-label="${tr('drag')}">${GRIP}</span>`:'';
  const cls=['row',inList&&it.p?'child':'',inList&&it.b?'need':'',anim.id===it.id?anim.k:''].filter(Boolean).join(' ');
  return `<button class="${cls}" data-id="${esc(it.id)}"><span class="box">${CHECK}</span><span class="nm"><span class="hl">${esc(it.n)}</span></span><span class="sp"></span>${ds}${hd}</button>`;
 }
 function renderSub(){
  const el=$('sub');if(!el)return;
- el.textContent=`${needCount()} to buy`;
+ el.textContent=tr('toBuy',needCount());
  const b=$('sendList');if(b)b.hidden=!needCount(); // nothing to buy, nothing to send
 }
 function renderList(){
  const f=q.trim().toLowerCase();
  const [word,lang]=TITLES[ti];
- let h=`<div class="stick"><div class="head"><div style="flex:1"><h1 class="big fit${titleFlip?' flip':''}" id="ttl" dir="auto" lang="${lang}">${word}</h1><div class="sub" id="sub"></div></div>${edit?'':`<button class="gobtn" id="goShop" aria-label="Go shopping">${CART}</button>`}</div>`;
- h+=`<div class="tools"><input class="search" id="q" type="search" placeholder="Search the master list" value="${esc(q)}" autocomplete="off" enterkeyhint="search">${edit?'':`<button class="rbtn" id="sendList" aria-label="Send list" hidden>${SEND}</button>`}<button class="rbtn${edit?' on':''}" id="editBtn" aria-label="${edit?'Done editing':'Edit list'}">${edit?TICK:PEN}</button></div></div>`;
- if(edit)h+=`<div class="legend"><span>Tap an item or a category name to edit it. Drag ≡ to reorder.</span></div><div class="look" role="group" aria-label="Appearance"><span class="label">Look</span>${[['light','Light'],['dark','Dark'],['','Phone']].map(([k,l])=>`<button type="button" data-look="${k}" aria-pressed="${look()===k}">${l}</button>`).join('')}</div><div class="backup" role="group" aria-label="Backup"><span class="label">Backup</span><button type="button" id="exportBtn">Export</button><button type="button" id="importBtn">Import</button><small>${lastBackupText()}</small></div>`;
- if(S.fresh&&!f)h+=`<div class="welcome"><b>Bring your list over</b><span>Import the backup file from Claude to start with your real list.</span><button class="btn on" id="welcomeImport">Import list</button></div>`;
+ let h=`<div class="stick"><div class="head"><div style="flex:1"><h1 class="big fit${titleFlip?' flip':''}" id="ttl" dir="auto" lang="${lang}">${word}</h1><div class="sub" id="sub"></div></div>${edit?'':`<button class="gobtn" id="goShop" aria-label="${tr('goShopping')}">${CART}</button>`}</div>`;
+ h+=`<div class="tools"><input class="search" id="q" type="search" placeholder="${tr('search')}" value="${esc(q)}" autocomplete="off" enterkeyhint="search">${edit?'':`<button class="rbtn" id="sendList" aria-label="${tr('sendList')}" hidden>${SEND}</button>`}<button class="rbtn${edit?' on':''}" id="editBtn" aria-label="${tr(edit?'doneEditing':'editList')}">${edit?TICK:PEN}</button></div></div>`;
+ if(edit)h+=`<div class="legend"><span>${tr('editHint')}</span></div><div class="look" role="group" aria-label="${tr('look')}"><span class="label">${tr('look')}</span>${[['light','light'],['dark','dark'],['','phone']].map(([k,l])=>`<button type="button" data-look="${k}" aria-pressed="${look()===k}">${tr(l)}</button>`).join('')}</div><div class="backup" role="group" aria-label="${tr('backup')}"><span class="label">${tr('backup')}</span><button type="button" id="exportBtn">${tr('export')}</button><button type="button" id="importBtn">${tr('import')}</button><small>${lastBackupText()}</small></div>`;
+ if(S.fresh&&!f)h+=`<div class="welcome"><b>${tr('welcome')}</b><span>${tr('welcomeText')}</span><button class="btn on" id="welcomeImport">${tr('importList')}</button></div>`;
  let any=false;
  S.cats.forEach(c=>{
   let list=ordered(c.id);
   if(f)list=list.filter(i=>i.n.toLowerCase().includes(f)||(i.p&&byId(i.p)&&byId(i.p).n.toLowerCase().includes(f)));
   if(f&&!list.length)return;any=true;
   const closed=!f&&!opened.has(c.id);
-  h+=`<section class="card${closed?' shut':''}" data-k="${esc(c.id)}"><div class="cat">${edit?`<button class="fold rename" data-cat="${esc(c.id)}" aria-label="Rename ${esc(c.name)}">`:`<button class="fold" data-fold="${esc(c.id)}" aria-expanded="${!closed}">`}${catIcon(c,true)}<h2>${esc(c.name)}</h2>${list.some(i=>i.b)?'<span class="ydot" title="Has things to buy"></span>':''}</button><button class="chev fold" data-fold="${esc(c.id)}" aria-label="${closed?'Open':'Close'} ${esc(c.name)}">${CHEV}</button></div><div class="body">`;
+  h+=`<section class="card${closed?' shut':''}" data-k="${esc(c.id)}"><div class="cat">${edit?`<button class="fold rename" data-cat="${esc(c.id)}" aria-label="${tr('rename',esc(c.name))}">`:`<button class="fold" data-fold="${esc(c.id)}" aria-expanded="${!closed}">`}${catIcon(c,true)}<h2>${esc(c.name)}</h2>${list.some(i=>i.b)?`<span class="ydot" title="${tr('hasBuy')}"></span>`:''}</button><button class="chev fold" data-fold="${esc(c.id)}" aria-label="${tr(closed?'open':'close',esc(c.name))}">${CHEV}</button></div><div class="body">`;
   h+=list.map(i=>rowHTML(i,{inList:true})).join('');
-  if(edit&&!f)h+=`<button class="add" data-addcat="${esc(c.id)}"><span>+</span>Add to ${esc(c.name)}</button>`;
+  if(edit&&!f)h+=`<button class="add" data-addcat="${esc(c.id)}"><span>+</span>${tr('addTo',esc(c.name))}</button>`;
   h+=`</div></section>`;
  });
- if(f&&!any)h+=`<div class="empty">Nothing called “${esc(q)}”.<br><button class="btn" id="quickAdd">Add “${esc(q.trim())}”</button></div>`;
- if(edit&&!f)h+=`<div style="margin-top:24px"><button class="btn" id="addCat">+ New category</button></div>`;
+ if(f&&!any)h+=`<div class="empty">${tr('nothingCalled',esc(q))}<br><button class="btn" id="quickAdd">${tr('addNamed',esc(q.trim()))}</button></div>`;
+ if(edit&&!f)h+=`<div style="margin-top:24px"><button class="btn" id="addCat">+ ${tr('newCategory')}</button></div>`;
  return h;
 }
 function groupCards(items,opts){
@@ -531,12 +632,12 @@ function groupCards(items,opts){
 function renderPicker(){
  const need=S.items.filter(i=>i.b);
  const card=(s,n,extra='')=>`<button class="pcard${extra}${n?'':' none'}" style="${vars(s)};view-transition-name:${vtn(s.id)}" data-shop="${esc(s.id)}"><span class="pname fit">${esc(s.name)}</span><span class="pn">${n||'–'}</span></button>`;
- let h=`<div class="stick"><button class="btn back" id="backList">${BACK}List</button><div class="head"><div style="flex:1"><h1>Where are you going?</h1><div class="sub fade" id="sub"></div></div></div></div><div class="shopbar"><span class="label">Your shops</span><button class="rbtn" id="shopsBtn" aria-label="Manage shops">${PEN}</button></div>`;
+ let h=`<div class="stick"><button class="btn back" id="backList">${BACK}${tr('list')}</button><div class="head"><div style="flex:1"><h1>${tr('where')}</h1><div class="sub fade" id="sub"></div></div></div></div><div class="shopbar"><span class="label">${tr('yourShops')}</span><button class="rbtn" id="shopsBtn" aria-label="${tr('manageShops')}">${PEN}</button></div>`;
  h+=`<div class="pick">${S.shops.map(s=>card(s,need.filter(i=>i.s&&i.s[s.id]).length)).join('')}</div>`;
- h+=`<div class="or label"><span>or</span></div><button class="anyw${need.length?'':' none'}" style="${vars(ALLSHOP)};view-transition-name:${vtn(ALL)}" data-shop="${ALL}">${ROUTE}<span class="aw"><b>Anywhere</b></span><span class="pn">${need.length||'–'}</span></button>`;
- if(!need.length)h+=`<div class="empty">${FRIDGE}<b>Nothing to buy.</b><span>The fridge is happy.</span></div>`;
+ h+=`<div class="or label"><span>${tr('or')}</span></div><button class="anyw${need.length?'':' none'}" style="${vars(ALLSHOP)};view-transition-name:${vtn(ALL)}" data-shop="${ALL}">${ROUTE}<span class="aw"><b>${tr('anywhere')}</b></span><span class="pn">${need.length||'–'}</span></button>`;
+ if(!need.length)h+=`<div class="empty">${FRIDGE}<b>${tr('nothing')}</b><span>${tr('fridge')}</span></div>`;
  const untagged=need.filter(i=>!hasShops(i)).length;
- if(untagged)h+=`<div class="sub" style="margin-top:16px">${untagged} thing${untagged>1?'s':''} on your list ${untagged>1?'have':'has'} no shop set yet.</div>`;
+ if(untagged)h+=`<div class="sub" style="margin-top:16px">${tr('untagged',untagged)}</div>`;
  return h;
 }
 function renderShop(){
@@ -547,15 +648,15 @@ function renderShop(){
  const untagged=isAll?[]:need.filter(i=>!hasShops(i));
  const away=isAll?[]:need.filter(i=>hasShops(i)&&!(i.s&&i.s[shop]));
  const bas=basket.map(byId).filter(Boolean);
- let h=`<div class="stick"><button class="btn back" id="backShops">${BACK}Shops</button>`;
- h+=`<div class="hero" style="${vars(cur)};view-transition-name:${vtn(cur.id)}"><div class="name fit">${esc(cur.name)}</div><div class="hcount"><b>${isAll?need.length:here.length}</b>to get</div></div></div>`;
+ let h=`<div class="stick"><button class="btn back" id="backShops">${BACK}${tr('shops')}</button>`;
+ h+=`<div class="hero" style="${vars(cur)};view-transition-name:${vtn(cur.id)}"><div class="name fit">${esc(cur.name)}</div><div class="hcount"><b>${isAll?need.length:here.length}</b>${tr('toGet')}</div></div></div>`;
  h+=`<div class="sub" id="sub" style="margin:8px 2px 0"></div><div class="shopv" style="${vars(cur)}">`;
  h+=groupCards(here);
- if(!here.length&&!untagged.length)h+=`<div class="empty">${FRIDGE}<b>All done${isAll?'':' at '+esc(cur.name)}.</b><span>Nothing left to get here.</span></div>`;
- if(bas.length)h+=`<section class="card basket" data-k="basket"><div class="cat"><span class="cart">${CART}</span><h2>In the basket</h2><span class="note">tap to undo</span></div><div class="body">${bas.map(i=>rowHTML(i)).join('')}</div></section>`;
- if(untagged.length)h+=`<section class="card aside" data-k="aside"><div class="cat"><h2 class="label">No shop set yet</h2></div><div class="body">${untagged.map(i=>rowHTML(i)).join('')}</div></section>`;
- if(away.length)h+=`<section class="card away" data-k="away"><div class="cat"><h2 class="label">Not at ${esc(cur.name)}</h2></div><div class="body">${away.map(i=>rowHTML(i,{dots:true})).join('')}</div></section>`;
- h+=`<button class="done" id="doneShop" data-k="done">${CHECK}Done shopping</button></div>`;
+ if(!here.length&&!untagged.length)h+=`<div class="empty">${FRIDGE}<b>${isAll?tr('allDone'):tr('allDoneAt',esc(cur.name))}</b><span>${tr('nothingLeft')}</span></div>`;
+ if(bas.length)h+=`<section class="card basket" data-k="basket"><div class="cat"><span class="cart">${CART}</span><h2>${tr('basket')}</h2><span class="note">${tr('tapUndo')}</span></div><div class="body">${bas.map(i=>rowHTML(i)).join('')}</div></section>`;
+ if(untagged.length)h+=`<section class="card aside" data-k="aside"><div class="cat"><h2 class="label">${tr('noShop')}</h2></div><div class="body">${untagged.map(i=>rowHTML(i)).join('')}</div></section>`;
+ if(away.length)h+=`<section class="card away" data-k="away"><div class="cat"><h2 class="label">${tr('notAt',esc(cur.name))}</h2></div><div class="body">${away.map(i=>rowHTML(i,{dots:true})).join('')}</div></section>`;
+ h+=`<button class="done" id="doneShop" data-k="done">${CHECK}${tr('doneShopping')}</button></div>`;
  return h;
 }
 let headD=1,headT=0,headV=0,headRaf=0,headAt=0,headCan=true; // distance, progress, speed
@@ -666,7 +767,7 @@ const flash=(o,ms)=>{anim=o;setTimeout(()=>{anim={}},ms)};
 
 /* ================= toast + sheets ================= */
 let toastT;
-function toast(msg,undo,label='Undo'){
+function toast(msg,undo,label=tr('undo')){
  const t=$('toast');t.innerHTML=`<span>${esc(msg)}</span>${undo?`<button id="undo">${label}</button>`:''}`;t.hidden=false;
  if(undo)$('undo').onclick=()=>{undo();t.hidden=true};
  clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,undo?6000:4500);
@@ -686,7 +787,7 @@ function openSheet(html,bind,dismiss){ // dismiss = what pulling it down or tapp
  const away=()=>{
   if(dismiss){dismiss();return}
   closeSheet();
-  if(dirty)toast('Changes not saved',()=>{el.getAnimations({subtree:true}).forEach(a=>a.cancel());el.classList.remove('out');sh.style.transform='';$('sheetRoot').replaceChildren(el)},'Keep editing');
+  if(dirty)toast(tr('notSaved'),()=>{el.getAnimations({subtree:true}).forEach(a=>a.cancel());el.classList.remove('out');sh.style.transform='';$('sheetRoot').replaceChildren(el)},tr('keepEditing'));
  };
  el.addEventListener('click',e=>{if(e.target===el)away()});
  sh.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();const ok=sh.querySelector('.btn.on');if(sh.querySelectorAll('input').length===1&&ok)ok.click();else e.target.blur()}});
@@ -712,19 +813,19 @@ if(window.visualViewport){const vv=visualViewport,fit=()=>{const r=document.docu
 function removeItem(it){ // an item, with whatever is inside it; Undo puts back only what was removed
  const gone=S.items.map((x,i)=>({x,i})).filter(({x})=>x.id===it.id||x.p===it.id);
  S.items=S.items.filter(x=>x.id!==it.id&&x.p!==it.id);persist();glide(render);
- toast(`Deleted ${it.n}${gone.length>1?` and ${gone.length-1} inside`:''}`,()=>{gone.forEach(({x,i})=>S.items.splice(i,0,x));persist();glide(render)});
+ toast(gone.length>1?tr('deletedInside',it.n,gone.length-1):tr('deleted',it.n),()=>{gone.forEach(({x,i})=>S.items.splice(i,0,x));persist();glide(render)});
 }
 function itemSheet(it,isNew){
  const draft={...it,s:{...(it.s||{})}};
  const parents=c=>S.items.filter(i=>i.c===c&&!i.p&&i.id!==it.id);
  const chips=()=>`<div class="chips">${S.shops.map(s=>`<button type="button" class="chip" style="${vars(s)}" data-s="${esc(s.id)}" aria-pressed="${!!draft.s[s.id]}"><i></i>${esc(s.name)}</button>`).join('')}</div>`;
- const parentOpts=()=>`<option value="">— top level —</option>`+parents(draft.c).map(p=>`<option value="${esc(p.id)}"${p.id===draft.p?' selected':''}>${esc(p.n)}</option>`).join('');
- openSheet(`<h2>${isNew?'New item':'Edit item'}</h2>
-  <label class="fld"><span>Name</span><input id="fN" value="${esc(draft.n)}" autocomplete="off" enterkeyhint="done"></label>
-  <label class="fld"><span>Category</span><select id="fC">${S.cats.map(c=>`<option value="${esc(c.id)}"${c.id===draft.c?' selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
-  <label class="fld"><span>Inside (optional, e.g. Spices)</span><select id="fP">${parentOpts()}</select></label>
-  <div class="fld"><span>Which shops have it?</span><div id="fS">${chips()}</div></div>
-  <div class="acts">${isNew?'':'<button class="btn danger" id="fDel">Delete</button>'}<span class="grow"></span><button class="btn" id="fX">Cancel</button><button class="btn on" id="fOk">${isNew?'Add':'Save'}</button></div>`,()=>{
+ const parentOpts=()=>`<option value="">${tr('topLevel')}</option>`+parents(draft.c).map(p=>`<option value="${esc(p.id)}"${p.id===draft.p?' selected':''}>${esc(p.n)}</option>`).join('');
+ openSheet(`<h2>${tr(isNew?'newItem':'editItem')}</h2>
+  <label class="fld"><span>${tr('name')}</span><input id="fN" value="${esc(draft.n)}" autocomplete="off" enterkeyhint="done"></label>
+  <label class="fld"><span>${tr('category')}</span><select id="fC">${S.cats.map(c=>`<option value="${esc(c.id)}"${c.id===draft.c?' selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+  <label class="fld"><span>${tr('inside')}</span><select id="fP">${parentOpts()}</select></label>
+  <div class="fld"><span>${tr('which')}</span><div id="fS">${chips()}</div></div>
+  <div class="acts">${isNew?'':`<button class="btn danger" id="fDel">${tr('del')}</button>`}<span class="pair"><button class="btn" id="fX">${tr('cancel')}</button><button class="btn on" id="fOk">${tr(isNew?'add':'save')}</button></span></div>`,()=>{
   if(isNew)setTimeout(()=>$('fN').focus(),50);
   $('fC').onchange=e=>{draft.c=e.target.value;draft.p='';$('fP').innerHTML=parentOpts()};
   $('fS').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;const sid=b.dataset.s;if(draft.s[sid])delete draft.s[sid];else draft.s[sid]=1;$('fS').innerHTML=chips()};
@@ -747,29 +848,29 @@ function itemSheet(it,isNew){
 function catSheet(c){
  const isNew=!c;c=c||{id:'c'+uid(),name:''};
  const count=S.items.filter(i=>i.c===c.id).length;
- openSheet(`<h2>${isNew?'New category':'Category'}</h2>
-  <label class="fld"><span>Name</span><input id="cN" value="${esc(c.name)}" autocomplete="off" enterkeyhint="done"></label>
-  ${isNew?'':`<div class="acts" style="margin-top:0"><button class="btn" id="cUp">Move up</button><button class="btn" id="cDn">Move down</button></div>`}
-  <div class="acts">${isNew?'':`<button class="btn danger" id="cDel"${count?' disabled':''}>${count?'Delete (empty it first)':'Delete'}</button>`}<span class="grow"></span><button class="btn" id="cX">Cancel</button><button class="btn on" id="cOk">${isNew?'Add':'Save'}</button></div>`,()=>{
+ openSheet(`<h2>${tr(isNew?'newCategory':'category')}</h2>
+  <label class="fld"><span>${tr('name')}</span><input id="cN" value="${esc(c.name)}" autocomplete="off" enterkeyhint="done"></label>
+  ${isNew?'':`<div class="acts" style="margin-top:0"><button class="btn" id="cUp">${tr('up')}</button><button class="btn" id="cDn">${tr('down')}</button></div>`}
+  <div class="acts">${isNew?'':`<button class="btn danger" id="cDel"${count?' disabled':''}>${tr(count?'delEmpty':'del')}</button>`}<span class="pair"><button class="btn" id="cX">${tr('cancel')}</button><button class="btn on" id="cOk">${tr(isNew?'add':'save')}</button></span></div>`,()=>{
   if(isNew)setTimeout(()=>$('cN').focus(),50);
   $('cX').onclick=closeSheet;
   $('cOk').onclick=()=>{const n=$('cN').value.trim();if(!n)return;c.name=n;if(isNew)S.cats.push(c);persist();closeSheet();render()};
   if(isNew)return;
   const mv=d=>{const i=S.cats.indexOf(c),j=i+d;if(j<0||j>=S.cats.length)return;[S.cats[i],S.cats[j]]=[S.cats[j],S.cats[i]];persist();render()};
   $('cUp').onclick=()=>mv(-1);$('cDn').onclick=()=>mv(1);
-  $('cDel').onclick=()=>{if(count)return;const i=S.cats.indexOf(c);S.cats.splice(i,1);persist();closeSheet();glide(render);toast(`Deleted ${c.name}`,()=>{S.cats.splice(i,0,c);persist();glide(render)})};
+  $('cDel').onclick=()=>{if(count)return;const i=S.cats.indexOf(c);S.cats.splice(i,1);persist();closeSheet();glide(render);toast(tr('deleted',c.name),()=>{S.cats.splice(i,0,c);persist();glide(render)})};
  });
 }
 function shopsSheet(){
- const draw=()=>S.shops.map((s,i)=>{const cur=PAL_KEYS.find(k=>PAL[k]===theme(s));return `<div class="shopedit"><div class="top"><input class="sname" data-i="${i}" value="${esc(s.name)}" aria-label="Shop name" enterkeyhint="done"><button class="xbtn" data-rm="${i}" aria-label="Remove ${esc(s.name)}">×</button></div><div class="sw" data-i="${i}">${PAL_KEYS.map(k=>`<button type="button" data-c="${k}" style="--b:${PAL[k].b};--a:${PAL[k].a}" aria-label="${esc(PAL[k].n)}" aria-pressed="${k===cur}"><span></span></button>${k==='sand'?'<i class="br"></i>':''}`).join('')}</div></div>`}).join('');
- openSheet(`<h2>Shops</h2><div id="sL">${draw()}</div><div class="acts"><button class="btn" id="sAdd">+ Add shop</button><span class="grow"></span><button class="btn on" id="sOk">Done</button></div>`,()=>{
+ const draw=()=>S.shops.map((s,i)=>{const cur=PAL_KEYS.find(k=>PAL[k]===theme(s));return `<div class="shopedit"><div class="top"><input class="sname" data-i="${i}" value="${esc(s.name)}" aria-label="${tr('shopName')}" enterkeyhint="done"><button class="xbtn" data-rm="${i}" aria-label="${tr('removeShop',esc(s.name))}">×</button></div><div class="sw" data-i="${i}">${PAL_KEYS.map(k=>`<button type="button" data-c="${k}" style="--b:${PAL[k].b};--a:${PAL[k].a}" aria-label="${esc(PAL[k].n)}" aria-pressed="${k===cur}"><span></span></button>${k==='sand'?'<i class="br"></i>':''}`).join('')}</div></div>`}).join('');
+ openSheet(`<h2>${tr('shops')}</h2><div id="sL">${draw()}</div><div class="acts"><button class="btn" id="sAdd">+ ${tr('addShop')}</button><span class="grow"></span><button class="btn on" id="sOk">${tr('done')}</button></div>`,()=>{
   const names=()=>$('sL').querySelectorAll('input').forEach(inp=>{const s=S.shops[+inp.dataset.i];if(s&&inp.value.trim())s.name=inp.value.trim()});
   $('sL').onclick=e=>{
    const c=e.target.closest('[data-c]');if(c){names();const s=S.shops[+c.parentNode.dataset.i];if(s){s.color=c.dataset.c;$('sL').innerHTML=draw()}return}
    const b=e.target.closest('[data-rm]');if(!b)return;names();const s=S.shops[+b.dataset.rm];
    if(b.dataset.sure){S.shops.splice(+b.dataset.rm,1);S.items.forEach(i=>{if(i.s)delete i.s[s.id]});$('sL').innerHTML=draw()}
-   else{b.dataset.sure=1;b.textContent='Remove?';b.classList.add('sure')}};
-  $('sAdd').onclick=()=>{names();S.shops.push({id:'s'+uid(),name:'New shop'});$('sL').innerHTML=draw();const ins=$('sL').querySelectorAll('input');ins[ins.length-1].select()};
+   else{b.dataset.sure=1;b.textContent=tr('removeSure');b.classList.add('sure')}};
+  $('sAdd').onclick=()=>{names();S.shops.push({id:'s'+uid(),name:UI.newShop[ti]});$('sL').innerHTML=draw();const ins=$('sL').querySelectorAll('input');ins[ins.length-1].select()};
   $('sOk').onclick=()=>{names();persist();closeSheet();render()};
  },()=>$('sOk').click()); // changes here apply straight away, so closing keeps them
 }
@@ -778,19 +879,19 @@ function shopsSheet(){
    Everything lives only on this phone, so a backup file is the safety net. */
 function lastBackupText(){
  let t=0;try{t=+localStorage.getItem(LAST)||0}catch(e){}
- if(!t)return 'No backup yet. Your list only lives on this phone.';
+ if(!t)return tr('noBackup');
  const d=Math.floor((Date.now()-t)/864e5);
- return 'Last backup '+(d<1?'today':d===1?'yesterday':d+' days ago')+'.';
+ return d<1?tr('backupToday'):d===1?tr('backupYesterday'):tr('backupDays',d);
 }
 function listText(){ // what's left to buy, by category, as a plain message
  const up=t=>t.charAt(0).toUpperCase()+t.slice(1);
  const groups=S.cats.map(c=>[up(c.name),...ordered(c.id).filter(i=>i.b).map(i=>'• '+i.n)]).filter(g=>g.length>1);
- return [`Shopping list (${needCount()})`,...groups.map(g=>g.join('\n'))].join('\n\n');
+ return [tr('message',needCount()),...groups.map(g=>g.join('\n'))].join('\n\n');
 }
 async function sendList(){ // the phone's share menu; where there is none, copy it
  const text=listText();
  if(navigator.share)try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}
- try{await navigator.clipboard.writeText(text);toast('List copied')}catch(e){toast('Couldn’t send the list')}
+ try{await navigator.clipboard.writeText(text);toast(tr('copied'))}catch(e){toast(tr('sendFail'))}
 }
 async function exportList(){
  const data={app:'compra',version:1,saved:new Date().toISOString(),shops:S.shops,cats:S.cats,look:look(),items:S.items.map(i=>({id:i.id,n:i.n,c:i.c,p:i.p||'',s:i.s||{},b:!!i.b,o:i.o,t:i.t}))};
@@ -799,10 +900,10 @@ async function exportList(){
  const done=()=>{try{localStorage.setItem(LAST,String(Date.now()))}catch(e){};render()};
  try{
   const file=new File([json],name,{type:'application/json'});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});done();toast('Backup ready');return}
+  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});done();toast(tr('backupReady'));return}
  }catch(e){if(e&&e.name==='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));a.download=name;
- document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);done();toast('Backup saved');
+ document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);done();toast(tr('backupSaved'));
 }
 function validList(d){
  return d&&Array.isArray(d.shops)&&Array.isArray(d.cats)&&Array.isArray(d.items)&&d.items.every(i=>i&&typeof i.id==='string'&&typeof i.n==='string');
@@ -814,17 +915,17 @@ function importList(){
   const rd=new FileReader();
   rd.onload=()=>{
    let d=null;try{d=JSON.parse(rd.result)}catch(e){}
-   if(!validList(d)){toast('That file isn’t a Shop backup');return}
+   if(!validList(d)){toast(tr('badFile'));return}
    const apply=()=>{
     const snap=JSON.stringify(S);
     S={shops:d.shops,cats:d.cats,look:d.look??'dark',items:d.items.map(i=>({id:i.id,n:i.n,c:i.c,p:i.p||'',s:i.s||{},b:!!i.b,o:i.o,t:i.t}))};
     S.items.sort((a,b)=>(a.o||0)-(b.o||0));
     Object.keys(seen).forEach(k=>delete seen[k]);
     basket=[];opened=new Set();applyLook();persist();closeSheet();render();
-    toast(`Imported ${S.items.length} items`,()=>{S=JSON.parse(snap);applyLook();persist();render()});
+    toast(tr('imported',S.items.length),()=>{S=JSON.parse(snap);applyLook();persist();render()});
    };
    if(S.fresh){apply();return}
-   openSheet(`<h2>Replace your list?</h2><div class="sub" style="margin:0 0 8px;font-size:14px">This swaps the list on this phone for the ${d.items.length} items in the file. You can undo straight after.</div><div class="acts"><span class="grow"></span><button class="btn" id="iX">Cancel</button><button class="btn on" id="iOk">Replace</button></div>`,()=>{$('iX').onclick=closeSheet;$('iOk').onclick=apply});
+   openSheet(`<h2>${tr('replaceQ')}</h2><div class="sub" style="margin:0 0 8px;font-size:14px">${tr('replaceText',d.items.length)}</div><div class="acts"><span class="pair"><button class="btn" id="iX">${tr('cancel')}</button><button class="btn on" id="iOk">${tr('replace')}</button></span></div>`,()=>{$('iX').onclick=closeSheet;$('iOk').onclick=apply});
   };
   rd.readAsText(f);
  };
@@ -843,7 +944,7 @@ $('view').addEventListener('click',e=>{
  if(on('.del')){const it=byId(on('.row').dataset.id);if(it)removeItem(it);return}
  if(suppress||on('.handle'))return;
  // header + edit tools
- if(on('#ttl')){ti=(ti+1)%TITLES.length;try{localStorage.setItem('compra-title',String(ti))}catch(_){};titleFlip=true;render();setTimeout(()=>{titleFlip=false},500);return}
+ if(on('#ttl')){ti=(ti+1)%TITLES.length;try{localStorage.setItem('compra-title',String(ti))}catch(_){};applyLang();titleFlip=true;render();setTimeout(()=>{titleFlip=false},500);return}
  if(on('#editBtn')){edit=!edit;render();return}
  if(on('#shopsBtn')){shopsSheet();return}
  const lk=on('[data-look]');if(lk){S.look=lk.dataset.look;applyLook();persist();render();return}
@@ -928,7 +1029,7 @@ function goBack(){go(backStep)}
    if(dy>10&&dy>Math.abs(dx)||dx<-10){g=null;return}
    if(dx<12||dx<dy*1.4)return;
    g.on=true;g.x-=11;const c=g.el;c.classList.add('swiped');c.closest('.card').classList.add('swiping');
-   if(!c.querySelector('.del'))c.insertAdjacentHTML('beforeend','<span class="del">Delete</span>');
+   if(!c.querySelector('.del'))c.insertAdjacentHTML('beforeend','<span class="del">'+tr('del')+'</span>');
   }
   e.preventDefault();g.dx=Math.max(0,g.x-e.touches[0].clientX);move(g.el,g.dx);
  },{passive:false});
@@ -994,7 +1095,7 @@ $('view').addEventListener('pointerup',e=>endDrag(e,false));
 $('view').addEventListener('pointercancel',e=>endDrag(e,true));
 
 /* ================= start ================= */
-applyLook();
+applyLook();applyLang();$('boot').setAttribute('aria-label',tr('loading'));
 render();
 {const b=$('boot'),end=()=>b.remove(); // the list is drawn underneath; taps wait until the carrot is gone, so nothing hidden gets ticked
 if(REDUCE())end();else{b.classList.add('hi');b.addEventListener('animationend',e=>{if(e.target===b)end()});setTimeout(end,1500)}}
